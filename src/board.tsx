@@ -1,0 +1,511 @@
+import { useEffect, useState, useRef, type PointerEvent } from "react";
+import {
+  PaintBucket,
+  PenTool,
+  Pencil,
+  Paintbrush,
+  Droplets,
+  Eraser,
+  Undo2,
+  Trash2,
+  FlipHorizontal,
+  Download,
+  RotateCcw,
+} from "lucide-react";
+import { palette, sizes, type Op, type Art } from "./shared";
+export class Ink {
+  ops: Op[] = [];
+  canvas: HTMLCanvasElement | null = null;
+  connect(c: HTMLCanvasElement | null) {
+    this.canvas = c;
+    if (c) this.render();
+  }
+  reset(ops: Op[] = []) {
+    this.ops = ops;
+    this.render();
+  }
+  add(o: Op) {
+    this.ops.push(o);
+    if (o.tool === "undo" || o.tool === "remove") this.render();
+    else this.paint(o);
+  }
+  render() {
+    if (!this.canvas) return;
+    const ctx = this.canvas.getContext("2d")!;
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, 800, 600);
+    for (const group of this.visibleGroups())
+      for (const o of group) this.paint(o);
+  }
+  visibleGroups() {
+    const groups: Op[][] = [];
+    for (const o of this.ops) {
+      if (o.tool === "undo") {
+        groups.pop();
+        continue;
+      }
+      if (o.start || !groups.length) groups.push([]);
+      groups.at(-1)!.push(o);
+    }
+    const hidden = new Set(
+      groups.flatMap((g) => (g[0].tool === "remove" ? [g[0].target] : [])),
+    );
+    return groups.map((g, i) =>
+      hidden.has(i) || g[0].tool === "remove" ? [] : g,
+    );
+  }
+  strokeAt(x: number, y: number) {
+    const groups = this.visibleGroups();
+    const probe = new Ink();
+    probe.canvas = document.createElement("canvas");
+    probe.canvas.width = probe.canvas.height = 7;
+    const ctx = probe.canvas.getContext("2d", { willReadFrequently: true })!;
+    ctx.translate(3 - x, 3 - y);
+    for (let i = groups.length - 1; i >= 0; i--) {
+      const group = groups[i];
+      if (!group.length) continue;
+      const tool = group[0].tool;
+      if (tool === "clear") break;
+      if (tool === "fill") continue;
+      ctx.clearRect(x - 3, y - 3, 7, 7);
+      for (const o of group) probe.paint(o);
+      if (
+        ctx.getImageData(0, 0, 7, 7).data.some((n, j) => j % 4 === 3 && n > 15)
+      )
+        return tool === "eraser" ? -1 : i;
+    }
+    return -1;
+  }
+  paint(o: Op) {
+    if (!this.canvas) return;
+    const ctx = this.canvas.getContext("2d")!;
+    const { tool, points: p, color, size } = o;
+    if (tool === "clear") {
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, 800, 600);
+      return;
+    }
+    const hex = tool === "eraser" ? "#ffffff" : palette[color];
+    if (tool === "fill") {
+      const img = ctx.getImageData(0, 0, 800, 600),
+        d = img.data;
+      const stack = [p[1] * 800 + p[0]],
+        seen = new Uint8Array(480000);
+      const [r, g, b] = d.slice(stack[0] * 4, stack[0] * 4 + 3);
+      const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      while (stack.length) {
+        const n = stack.pop()!;
+        if (seen[n]) continue;
+        seen[n] = 1;
+        const i = n * 4;
+        if (
+          Math.max(
+            Math.abs(d[i] - r),
+            Math.abs(d[i + 1] - g),
+            Math.abs(d[i + 2] - b),
+          ) > 24
+        )
+          continue;
+        d.set(rgb, i);
+        if (n % 800) stack.push(n - 1);
+        if (n % 800 !== 799) stack.push(n + 1);
+        if (n >= 800) stack.push(n - 800);
+        if (n < 479200) stack.push(n + 800);
+      }
+      ctx.putImageData(img, 0, 0);
+      return;
+    }
+    ctx.strokeStyle = ctx.fillStyle = hex;
+    ctx.lineCap = ctx.lineJoin = "round";
+    const radius = sizes[size] / 2;
+    if (tool === "paintball") {
+      // Seed each burst by position so replay and every peer produce the same droplets.
+      for (let i = o.start ? 0 : 2; i < p.length; i += 2) {
+        const x = p[i],
+          y = p[i + 1],
+          r = radius * 2 + 6;
+        let seed = 1 + x + 800 * y;
+        const rand = () =>
+          (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+        ctx.beginPath();
+        for (let j = 0; j < 22; j++) {
+          const a = (j * Math.PI) / 11,
+            d = r * (0.72 + rand() * 0.54);
+          ctx.lineTo(x + d * Math.cos(a), y + d * Math.sin(a));
+        }
+        ctx.fill();
+        for (let j = 0; j < 14; j++) {
+          const a = rand() * Math.PI * 2,
+            d = r * (1.25 + rand() * 1.5);
+          ctx.beginPath();
+          ctx.arc(
+            x + d * Math.cos(a),
+            y + d * Math.sin(a),
+            r * (0.04 + rand() * 0.12),
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+        }
+      }
+      return;
+    }
+    if (tool === "brush" || tool === "pencil") {
+      ctx.save();
+      const brush = tool === "brush";
+      for (let i = o.start ? 0 : 2; i < p.length; i += 2)
+        for (let j = -3; j <= 3; j++) {
+          ctx.globalAlpha = brush ? (j === 3 ? 0.32 : 0.64) : 0.24;
+          ctx.lineWidth = brush ? radius * 0.95 : Math.max(0.6, radius * 0.16);
+          const dx = j * radius * (brush ? 0.5 : 0.12),
+            dy = dx * (brush ? -0.55 : 0.65);
+          if (i === 0) {
+            ctx.beginPath();
+            ctx.arc(p[0] + dx, p[1] + dy, ctx.lineWidth / 2, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.moveTo(p[i - 2] + dx, p[i - 1] + dy);
+            ctx.lineTo(p[i] + dx, p[i + 1] + dy);
+            ctx.stroke();
+          }
+        }
+      ctx.restore();
+      return;
+    }
+    ctx.lineWidth = sizes[size];
+    for (const flip of tool === "mirror" ? [false, true] : [false]) {
+      const x = (i: number) => (flip ? 799 - p[i] : p[i]);
+      if (o.start) {
+        ctx.beginPath();
+        ctx.arc(x(0), p[1], sizes[size] / 2, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+
+      for (let i = 2; i < p.length; i += 2) {
+        ctx.beginPath();
+        ctx.moveTo(x(i - 2), p[i - 1]);
+        ctx.lineTo(x(i), p[i + 1]);
+        ctx.stroke();
+      }
+    }
+  }
+  save(name: string) {
+    if (!this.canvas) return;
+    const a = document.createElement("a");
+    a.download = name + ".png";
+    a.href = this.canvas.toDataURL();
+    a.click();
+  }
+}
+const tools = [
+  ["pen", PenTool, "Pen (P)"],
+  ["brush", Paintbrush, "Brush (B)"],
+  ["pencil", Pencil, "Pencil (N)"],
+  ["paintball", Droplets, "Paintball (A)"],
+  ["eraser", Eraser, "Eraser (E)"],
+  ["fill", PaintBucket, "Fill (G)"],
+  ["mirror", FlipHorizontal, "Mirror brush (M)"],
+  ["undo", Undo2, "Undo (Ctrl + Z)"],
+  ["clear", Trash2, "Clear"],
+] as const;
+export function Board({
+  ink,
+  send,
+  solo = false,
+}: {
+  ink: Ink;
+  send?: (op: Op) => void;
+  solo?: boolean;
+}) {
+  const [tool, T] = useState<Op["tool"]>("pen"),
+    [color, C] = useState(0),
+    [size, S] = useState(1);
+  const pending = useRef<Op | null>(null);
+  const ref = useRef<HTMLCanvasElement>(null);
+  const emit = useRef(send);
+  emit.current = send;
+  const hold = useRef<number | null>(null);
+  function commitEraser() {
+    if (hold.current === null) return;
+    clearTimeout(hold.current);
+    hold.current = null;
+    if (pending.current)
+      ink.add({ ...pending.current, points: [...pending.current.points] });
+  }
+  function flush(stop = false) {
+    if (stop) commitEraser();
+    if (hold.current !== null) return;
+    const op = pending.current;
+    if (!op) return;
+    if (op.start || op.points.length > 2) emit.current?.(op);
+    pending.current = stop
+      ? null
+      : { ...op, start: false, points: op.points.slice(-2) };
+  }
+  function select(t: Op["tool"]) {
+    flush(true);
+    if (t === "clear" || t === "undo") {
+      const o = { tool: t, points: [], start: true, t: 0, color, size };
+      ink.add(o);
+      send?.(o);
+    } else T(t);
+  }
+  useEffect(() => {
+    ink.connect(ref.current);
+    const timer = setInterval(() => flush(), 50);
+    return () => {
+      clearInterval(timer);
+      if (hold.current !== null) clearTimeout(hold.current);
+      hold.current = null;
+      pending.current = null;
+      ink.connect(null);
+    };
+  }, [ink]);
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        !send ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      )
+        return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === "z") {
+        e.preventDefault();
+        select("undo");
+      } else if (!e.ctrlKey && !e.metaKey) {
+        if ("pbnaegm".includes(k)) select(tools["pbnaegm".indexOf(k)][0]);
+        if (k === "[" || k === "]")
+          S(Math.max(0, Math.min(4, size + (k === "]" ? 1 : -1))));
+        if (/^[1-9]$/.test(k)) C(+k - 1);
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  function pointer(e: PointerEvent<HTMLCanvasElement>) {
+    if (!send || !e.isPrimary) return;
+    const b = e.currentTarget.getBoundingClientRect();
+    const point = [
+      Math.min(
+        799,
+        Math.max(0, Math.floor(((e.clientX - b.left) * 800) / b.width)),
+      ),
+      Math.min(
+        599,
+        Math.max(0, Math.floor(((e.clientY - b.top) * 600) / b.height)),
+      ),
+    ];
+    if (e.type === "pointerdown") {
+      if (e.button !== 0) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const op = { tool, color, size, points: point, start: true, t: 0 };
+      if (tool === "eraser") {
+        pending.current = op;
+        hold.current = window.setTimeout(() => {
+          const target = ink.strokeAt(point[0], point[1]);
+          if (target < 0) {
+            commitEraser();
+            return;
+          }
+          hold.current = null;
+          pending.current = null;
+          const remove: Op = { ...op, tool: "remove", target, points: [] };
+          ink.add(remove);
+          emit.current?.(remove);
+        }, 480);
+        return;
+      }
+      ink.add({ ...op, points: [...point] });
+      pending.current = op;
+      if (tool === "fill") flush(true);
+    } else if (pending.current) {
+      const o = pending.current;
+      const d = Math.hypot(
+        point[0] - o.points.at(-2)!,
+        point[1] - o.points.at(-1)!,
+      );
+      if (hold.current !== null && d < (6 * 800) / b.width) return;
+      if (o.tool === "paintball" && d < sizes[o.size] * 1.7 + 10) return;
+      commitEraser();
+      ink.add({
+        ...o,
+        points: [...o.points.slice(-2), ...point],
+        start: false,
+      });
+      o.points.push(...point);
+      if (o.points.length >= 126) flush();
+    }
+  }
+  return (
+    <div className="board">
+      <canvas
+        ref={ref}
+        width="800"
+        height="600"
+        aria-label="Drawing canvas"
+        style={{ cursor: send ? "crosshair" : "default" }}
+        onPointerDown={pointer}
+        onPointerMove={pointer}
+        onContextMenu={(e) => e.preventDefault()}
+        onLostPointerCapture={() => flush(true)}
+      />
+      {send && (
+        <div className="toolbar">
+          <div className="row">
+            {tools.map(([v, I, label]) => (
+              <button
+                key={v}
+                title={label}
+                aria-label={label}
+                className={tool === v ? "active" : ""}
+                onClick={() => select(v)}
+              >
+                <I />
+              </button>
+            ))}
+            {solo && (
+              <button title="Save PNG" onClick={() => ink.save("Scrawl")}>
+                <Download />
+              </button>
+            )}
+            <div className="row sizes">
+              {sizes.map((n, i) => (
+                <button
+                  key={n}
+                  title={n + " px"}
+                  className={i === size ? "active" : ""}
+                  onClick={() => S(i)}
+                >
+                  <i style={{ width: n / 2 + 2, height: n / 2 + 2 }} />
+                </button>
+              ))}
+            </div>
+          </div>
+          {tool === "eraser" && (
+            <small>Drag to erase · Hold a line to remove it</small>
+          )}
+          <div className="palette">
+            {palette.map((v, i) => (
+              <button
+                key={v}
+                title={v}
+                aria-label={"Ink " + v}
+                style={{ background: v }}
+                className={color === i ? "selected" : ""}
+                onClick={() => {
+                  C(i);
+                  if (tool === "eraser") T("pen");
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+export function highlights(gallery: Art[], winner: string) {
+  const best = gallery
+    .filter((a) => a.ops.length)
+    .sort((a, b) => b.up - a.up || a.down - b.down)
+    .slice(0, 6);
+  if (!best.length) return;
+  const columns = Math.min(3, best.length);
+  const sheet = document.createElement("canvas"),
+    tile = document.createElement("canvas");
+  sheet.width = columns * 480 + 48;
+  sheet.height = 202 + Math.ceil(best.length / columns) * 446;
+  tile.width = 800;
+  tile.height = 600;
+  const ink = new Ink();
+  ink.connect(tile);
+  const c = sheet.getContext("2d")!;
+  c.fillStyle = "#d5c7ff";
+  c.fillRect(0, 0, sheet.width, sheet.height);
+  c.fillStyle = "#292040";
+  c.font = '72px "Lilita One"';
+  c.fillText("Scrawl", 42, 86);
+  c.font = '900 30px "Nunito Variable"';
+  c.fillText("Room favorites  •  Winner  " + winner, 46, 135, sheet.width - 92);
+  best.forEach((art, i) => {
+    const x = 48 + (i % columns) * 480,
+      y = 170 + Math.floor(i / columns) * 446;
+    ink.reset(art.ops);
+    c.fillStyle = "#292040";
+    c.fillRect(x - 4, y - 4, 440, 411);
+    c.fillStyle = "white";
+    c.fillRect(x, y, 432, 396);
+    c.drawImage(tile, x, y, 432, 324);
+    c.fillStyle = "#292040";
+    c.font = '30px "Lilita One"';
+    c.fillText(art.word, x + 14, y + 350, 400);
+    c.font = '800 21px "Nunito Variable"';
+    c.fillText(
+      "by " + art.artist + "  •  " + art.up + " likes",
+      x + 14,
+      y + 379,
+      400,
+    );
+  });
+  const a = document.createElement("a");
+  a.download = "Scrawl-favorites.png";
+  a.href = sheet.toDataURL();
+  a.click();
+}
+export function Replay({ ops, name }: { ops: Op[]; name: string }) {
+  const [n, N] = useState(0),
+    [ink] = useState(() => new Ink());
+  useEffect(() => {
+    ink.reset();
+    let last = 0,
+      total = 0,
+      index = 0;
+    const times = ops.map((o) => {
+      total += Math.min(250, Math.max(0, o.t - last));
+      last = o.t;
+      return total;
+    });
+    const start = performance.now(),
+      speed = Math.max(1, total / 5500);
+    let frame = 0;
+    function play() {
+      while (
+        index < ops.length &&
+        times[index] <= (performance.now() - start) * speed
+      )
+        ink.add(ops[index++]);
+      if (index < ops.length) frame = requestAnimationFrame(play);
+    }
+    if (!n && matchMedia("(prefers-reduced-motion: reduce)").matches)
+      ink.reset([...ops]);
+    else play();
+    return () => cancelAnimationFrame(frame);
+  }, [n, ops, ink]);
+  return (
+    <div className="replay">
+      <Board ink={ink} />
+      <div className="row">
+        <button onClick={() => N(n + 1)}>
+          <RotateCcw />
+          Replay
+        </button>
+        <button
+          onClick={() => {
+            const final = new Ink(),
+              canvas = document.createElement("canvas");
+            canvas.width = 800;
+            canvas.height = 600;
+            final.connect(canvas);
+            final.reset(ops);
+            final.save(name);
+          }}
+        >
+          <Download />
+          Save
+        </button>
+      </div>
+    </div>
+  );
+}

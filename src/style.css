@@ -1,0 +1,1029 @@
+* {
+  box-sizing: border-box;
+}
+body,
+button,
+input,
+textarea {
+  font:
+    800 16px "Nunito Variable",
+    sans-serif;
+}
+.app {
+  --ink: #292040;
+  --line: #292040;
+  --paper: #fffefd;
+  --soft: #f3effe;
+  --pop: #7047cd;
+  --bg: #d5c7ff;
+  --doodle: #9e85e6;
+  --edge: #dbd5ed;
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  color: var(--ink);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.dark {
+  --ink: #faf4ff;
+  --paper: #342c4e;
+  --bg: #231c39;
+  --doodle: #504070;
+  --soft: #4d4269;
+  --line: #151022;
+  --pop: #ceadff;
+  --edge: #63597d;
+}
+.back {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  color: var(--doodle);
+  background-image:
+    linear-gradient(#8362d41a 1.5px, transparent 1.5px),
+    linear-gradient(90deg, #8362d41a 1.5px, transparent 1.5px);
+  background-size: 36px 36px;
+  background-position: center;
+}
+.back svg {
+  width: 100%;
+  height: 100%;
+}
+header,
+.row,
+button,
+.cycle,
+.status span,
+.podium,
+.toolbar,
+.palette {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+}
+header {
+  width: 100%;
+  justify-content: space-between;
+  padding: 24px 32px;
+  min-height: 88px;
+}
+button,
+.paper,
+dialog {
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 4px var(--line);
+}
+button {
+  border-width: 2.5px;
+  border-radius: 13px;
+  padding: 9px 14px;
+  cursor: pointer;
+  transition:
+    transform 0.14s,
+    box-shadow 0.14s,
+    background 0.14s;
+  line-height: 1.3;
+  font-weight: 900;
+  gap: 8px;
+  box-shadow: 0 3px var(--line);
+  flex-shrink: 0;
+}
+button:has(> svg:only-child) {
+  padding: 10px;
+}
+button:hover:enabled {
+  transform: translateY(-2px);
+  background: var(--soft);
+}
+button:active:enabled {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+button:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+button svg:not(.buddy),
+.status svg,
+.player > svg:not(.buddy) {
+  width: 21px;
+  height: 21px;
+  stroke-width: 2.6;
+  flex: none;
+}
+button:hover:enabled svg:not(.buddy) {
+  transform: rotate(-9deg);
+}
+button svg {
+  transition: transform 0.18s;
+}
+:focus-visible {
+  outline: 4px solid #8856fb;
+  outline-offset: 3px;
+}
+.plain,
+.plain:hover:enabled {
+  box-shadow: none;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.home {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: auto;
+  width: min(670px, 94vw);
+  padding: 0 0 7vh;
+  animation: arrive 0.4s ease-out;
+}
+.logo {
+  display: flex;
+  justify-content: center;
+  font: 400 clamp(90px, 16vmin, 150px)/1 "Lilita One";
+  letter-spacing: -0.035em;
+  user-select: none;
+  transform: rotate(-4deg);
+  padding-right: 0.05em;
+}
+.logo span {
+  display: inline-block;
+  -webkit-text-stroke: 0.075em #292040;
+  paint-order: stroke fill;
+  text-shadow:
+    0 0.056em #292040,
+    0 0.085em #292040,
+    0 0.1em #292040;
+}
+.logo span:first-child {
+  font-size: 1.09em;
+}
+header .logo {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) rotate(-4deg);
+  font-size: 46px;
+}
+.tag {
+  font-size: clamp(18px, 2.55vmin, 23px);
+  margin: 14px 0 30px;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  text-align: center;
+}
+.paper {
+  border-radius: 24px;
+  box-shadow:
+    0 7px var(--line),
+    0 16px 0 #6247a71c;
+  padding: 24px;
+}
+.entry {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 44% 56%;
+  padding: 34px 40px 38px 28px;
+  border-width: 3.5px;
+  border-radius: 30px;
+}
+.character {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-right: 24px;
+  border-right: 2px dashed var(--edge);
+}
+.buddy {
+  width: 190px;
+  height: auto;
+  display: block;
+  margin: auto;
+  flex: none;
+}
+.avatar:has(> svg:only-child) {
+  padding: 0;
+  margin: -13px 0 8px;
+}
+.avatar:hover .buddy {
+  transform: rotate(6deg) scale(1.04);
+}
+.character .row button {
+  font-size: 15px;
+  background: var(--soft);
+  padding: 9px 11px;
+}
+.entry form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding-left: 32px;
+  justify-content: center;
+}
+label {
+  display: block;
+  font-size: 17px;
+  font-weight: 900;
+}
+input:not([type="checkbox"]),
+textarea {
+  display: block;
+  color: inherit;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--edge);
+  background: var(--soft);
+  font-size: 17px;
+}
+label input:not([type="checkbox"]) {
+  margin: 7px 0 4px;
+  border: 2.5px solid var(--line);
+  height: 52px;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink);
+  opacity: 0.55;
+  font-weight: 700;
+}
+.yellow,
+.yellow:hover:enabled {
+  background: #ffda50;
+  color: #292040;
+}
+.yellow:hover:enabled {
+  background: #ffe477;
+}
+.big {
+  width: 100%;
+  font-size: 19px;
+  min-height: 53px;
+  position: relative;
+}
+.big svg {
+  width: 23px;
+  height: 23px;
+}
+.arrow {
+  position: absolute;
+  right: 16px;
+}
+.studio {
+  margin-top: 30px;
+  font-size: 18px;
+}
+.studio svg:last-child {
+  width: 17px;
+}
+h1,
+h2,
+h3 {
+  font: 400 36px/1.1 "Lilita One";
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+h1 {
+  font-size: 110px;
+  margin: auto;
+}
+h3 {
+  font-size: 24px;
+  margin: 0 0 16px;
+}
+dialog {
+  width: min(420px, 95%);
+  text-align: center;
+  padding: 32px;
+  border-radius: 24px;
+  animation: arrive 0.2s;
+}
+dialog::backdrop {
+  background: #27184580;
+  backdrop-filter: blur(4px);
+}
+dialog p {
+  line-height: 1.5;
+}
+dialog > button {
+  margin: auto;
+}
+.close {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+}
+.close:has(svg:only-child) {
+  padding: 5px;
+}
+.cycle,
+.option,
+.status,
+.player {
+  justify-content: space-between;
+}
+.cycle {
+  margin: 16px auto;
+}
+.swatches {
+  gap: 6px;
+}
+.swatches button {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  padding: 0;
+  color: #292040;
+}
+.toast {
+  position: fixed;
+  bottom: 24px;
+  background: #292040;
+  color: white;
+  z-index: 5;
+  padding: 14px 24px;
+  border-radius: 16px;
+  animation: arrive 0.25s;
+}
+.game {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(500px, 2.65fr) minmax(
+      245px,
+      1.15fr
+    );
+  gap: 16px;
+  width: min(1450px, 97%);
+  height: calc(100dvh - 124px);
+  min-height: 550px;
+  margin: auto auto 23px;
+}
+.game > .paper {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  border-radius: 20px;
+}
+.lobby,
+.stage,
+.chat,
+.solo,
+.board,
+.center,
+.results {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.lobby {
+  justify-content: safe center;
+  gap: 20px;
+}
+.lobby > * {
+  width: min(380px, 100%);
+}
+.lobby .option {
+  font-size: 19px;
+}
+.option strong {
+  width: 56px;
+  text-align: center;
+}
+.option button {
+  padding: 5px 12px;
+  font-size: 20px;
+}
+.invite,
+.active,
+.active:hover:enabled {
+  background: #7353de;
+  color: white;
+}
+summary,
+input[type="checkbox"] {
+  cursor: pointer;
+}
+textarea {
+  resize: vertical;
+  margin: 10px 0;
+}
+.chat {
+  align-items: stretch;
+  gap: 8px;
+}
+.chat input:not([type="checkbox"]) {
+  font-size: 15px;
+  padding: 10px;
+}
+.feed {
+  overflow-y: auto;
+  flex: 1;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+.feed > div {
+  margin-bottom: 8px;
+}
+.feed b,
+.system,
+.info small,
+.player > small:last-child {
+  color: var(--pop);
+  font-weight: 900;
+}
+.whisper,
+.mine,
+.player.mine {
+  background: var(--soft);
+  border-radius: 12px;
+}
+.whisper {
+  padding: 6px;
+}
+.game > .scores {
+  padding: 16px 8px;
+}
+.player {
+  gap: 6px;
+  padding: 6px;
+  font-size: 15px;
+}
+.player .buddy {
+  width: 41px;
+  margin: 0;
+}
+.info {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.info b,
+.info small,
+.podium b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player > svg:not(.buddy) {
+  color: var(--pop);
+  width: 18px;
+}
+.stage {
+  gap: 6px;
+}
+.status {
+  width: 100%;
+}
+.status strong {
+  letter-spacing: 2px;
+  word-spacing: 6px;
+  font-size: clamp(16px, 1.6vw, 26px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.status span {
+  white-space: nowrap;
+  gap: 5px;
+}
+.red {
+  color: #db4053;
+}
+.board {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  gap: 8px;
+  justify-content: center;
+}
+canvas {
+  display: block;
+  aspect-ratio: 4/3;
+  background: white;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--edge);
+  touch-action: none;
+  width: 100%;
+  max-width: calc((100dvh - 318px) * 1.3333);
+  min-width: 280px;
+}
+.board:not(:has(.toolbar)) canvas {
+  max-width: calc((100dvh - 235px) * 1.3333);
+}
+.toolbar {
+  flex-direction: column;
+  width: 100%;
+  gap: 7px;
+  margin-top: 5px;
+}
+.toolbar .row {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.toolbar button {
+  padding: 6px !important;
+  border-radius: 9px;
+  border-width: 2px;
+  box-shadow: none;
+  min-width: 36px;
+  height: 36px;
+}
+.sizes {
+  margin-left: 8px;
+}
+.sizes button {
+  border: none;
+  min-width: 30px;
+}
+.sizes i {
+  background: currentColor;
+  border-radius: 50%;
+}
+.palette {
+  width: min(100%, 615px);
+  gap: 4px;
+}
+.palette button {
+  min-width: 0;
+  flex: 1;
+  aspect-ratio: 1;
+  height: auto;
+  padding: 0 !important;
+  border: 1.5px solid #29204055;
+  border-radius: 6px;
+}
+.palette .selected {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  transform: translateY(-2px);
+}
+.solo {
+  width: min(920px, 96vw);
+  margin: 0 auto 24px;
+  height: calc(100dvh - 124px);
+  min-height: 540px;
+}
+.center {
+  margin: auto;
+  width: min(100%, 410px);
+}
+.center .buddy {
+  width: min(170px, 20vh);
+}
+.replay {
+  width: 100%;
+}
+.replay .board canvas {
+  max-width: min(100%, calc((100dvh - 380px) * 1.333));
+}
+.replay .row,
+.votes {
+  margin-top: 12px;
+}
+.results {
+  width: min(600px, 96vw);
+  margin: 12px auto 40px;
+  gap: 24px;
+}
+.results > .row {
+  flex-wrap: wrap;
+}
+.results .paper {
+  width: 100%;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+.podium {
+  align-items: end;
+  width: 100%;
+  gap: 5px;
+}
+.podium div {
+  width: 31%;
+  text-align: center;
+  animation: arrive 0.6s backwards;
+}
+.podium .buddy {
+  width: 75%;
+}
+.podium strong {
+  display: block;
+  border-radius: 10px 10px 0 0;
+  background: #d5c7ff;
+  color: #292040;
+  padding: 10px;
+}
+.podium div:first-child {
+  order: 2;
+  animation-delay: 0.3s;
+}
+.podium div:first-child strong {
+  height: 88px;
+  background: #ffda50;
+}
+.podium div:nth-child(2) strong {
+  height: 60px;
+}
+.podium div:nth-child(3) {
+  order: 3;
+}
+@keyframes arrive {
+  from {
+    transform: translateY(14px) scale(0.97);
+    opacity: 0;
+  }
+}
+@media (max-height: 760px) {
+  header {
+    padding: 12px 20px;
+    min-height: 72px;
+  }
+  .home {
+    padding-bottom: 4vh;
+  }
+  .game,
+  .solo {
+    height: calc(100dvh - 98px);
+  }
+  .lobby {
+    justify-content: safe center;
+    gap: 12px;
+  }
+  .tag {
+    margin-bottom: 22px;
+  }
+}
+@media (max-width: 1040px) {
+  .game {
+    grid-template-columns: 1fr 1fr;
+    height: auto;
+    max-width: 780px;
+  }
+  .stage,
+  .lobby {
+    grid-column: span 2;
+    grid-row: 1;
+  }
+  .stage {
+    min-height: 420px !important;
+  }
+  .chat,
+  .scores {
+    height: 320px;
+  }
+  .board canvas {
+    max-width: 100% !important;
+  }
+  .back svg {
+    opacity: 0.45;
+  }
+  header .logo {
+    display: none;
+  }
+  .palette {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    max-width: 370px;
+  }
+}
+@media (max-width: 660px) {
+  header {
+    padding: 12px;
+    min-height: 65px;
+  }
+  button {
+    font-size: 14px;
+    padding: 8px;
+  }
+  header button:has(> svg:only-child) {
+    padding: 7px;
+  }
+  .entry {
+    grid-template-columns: 1fr;
+    padding: 20px;
+    gap: 22px;
+  }
+  .entry form {
+    padding: 0;
+    gap: 10px;
+  }
+  .character {
+    border: none;
+    padding: 0;
+  }
+  .home {
+    max-width: 390px;
+    padding: 16px 0 28px;
+  }
+  .avatar .buddy {
+    width: 130px;
+  }
+  .logo {
+    font-size: 80px;
+  }
+  .tag {
+    margin: 12px 0 20px;
+  }
+  .game {
+    display: flex;
+    flex-direction: column;
+  }
+  .scores {
+    order: 3;
+  }
+  .status {
+    font-size: 13px;
+  }
+  .game > .stage {
+    padding: 9px;
+  }
+  .solo {
+    height: auto;
+  }
+  .swatches {
+    gap: 3px;
+  }
+  .swatches button {
+    width: 28px;
+    height: 28px;
+  }
+  .solo canvas {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+.kinds {
+  margin: 0 auto 16px;
+}
+.kinds button {
+  padding: 7px 12px;
+}
+.portrait {
+  position: relative;
+  flex: none;
+}
+.hat {
+  width: 36px;
+  position: absolute;
+  top: -13px;
+  left: 1px;
+  transform: rotate(-10deg);
+  filter: drop-shadow(1px 2px #22163440);
+  z-index: 1;
+}
+.player:first-of-type {
+  margin-top: 10px;
+}
+.feed .wrong {
+  color: #c8293b;
+}
+.feed .closeGuess {
+  color: #b34c00;
+}
+.feed .correct {
+  color: #137147;
+}
+.dark .feed .wrong {
+  color: #ff949e;
+}
+.dark .feed .closeGuess {
+  color: #ffb56e;
+}
+.dark .feed .correct {
+  color: #63efab;
+}
+.feed small {
+  font-weight: 900;
+}
+.packs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.packs button {
+  font-size: 14px;
+  padding: 6px 9px;
+  box-shadow: none;
+  border-width: 2px;
+}
+.lobby {
+  gap: 14px;
+}
+.lobby details {
+  padding-bottom: 6px;
+}
+.lobby textarea {
+  margin: 10px 0;
+}
+.lobby .option {
+  flex-shrink: 0;
+}
+.toolbar .row {
+  row-gap: 6px;
+}
+.toolbar small {
+  line-height: 1.1;
+}
+.board:has(.toolbar) canvas {
+  max-width: calc((100dvh - 372px) * 1.3333);
+}
+canvas {
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+@media (max-width: 1040px) {
+  .game .stage {
+    min-height: auto !important;
+  }
+  .stage .center {
+    padding: 12px 0;
+  }
+  .stage h1 {
+    padding: 50px 0;
+  }
+  .game .board canvas,
+  .solo .board canvas {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .toolbar .row {
+    gap: 6px;
+  }
+  .toolbar .sizes {
+    margin: 0;
+    flex-basis: 100%;
+  }
+  .toolbar button,
+  .sizes button {
+    min-width: 39px;
+    height: 39px;
+  }
+  .toolbar .palette button {
+    min-width: 0;
+    height: auto;
+  }
+  .game .chat input:not([type="checkbox"]) {
+    font-size: 16px;
+  }
+  .chat,
+  .scores {
+    min-height: 240px;
+  }
+  .chat .row {
+    order: -1;
+  }
+  .chat h3 {
+    order: -2;
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 660px) {
+  .game {
+    width: 96vw;
+    gap: 13px;
+  }
+  .game > .paper {
+    padding: 12px;
+    border-radius: 17px;
+  }
+  .game .chat {
+    height: clamp(245px, 37dvh, 355px);
+  }
+  .game .chat h3 {
+    display: none;
+  }
+  header,
+  header .row {
+    gap: 6px;
+  }
+  header button {
+    gap: 5px;
+  }
+  .app header {
+    padding: 9px 7px;
+  }
+  .app header button:has(> svg:only-child) {
+    padding: 8px;
+  }
+  .game .status strong {
+    font-size: 16px;
+    letter-spacing: 1px;
+  }
+  .status {
+    gap: 6px;
+  }
+  .toolbar > .row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    width: 100%;
+    max-width: 350px;
+  }
+  .toolbar > .row > .sizes {
+    grid-column: 1/-1;
+  }
+  .lobby .option {
+    font-size: 16px;
+  }
+  .lobby .option .row {
+    gap: 4px;
+  }
+  .option strong {
+    width: 44px;
+  }
+  .lobby .option button {
+    padding: 6px 11px;
+  }
+  .lobby {
+    gap: 12px;
+  }
+  .stage .center {
+    max-width: 100%;
+  }
+  .player .buddy {
+    width: 44px;
+  }
+  .solo {
+    padding: 12px;
+  }
+  .replay canvas {
+    min-width: 0;
+  }
+  dialog {
+    padding: 26px 15px;
+  }
+  dialog h2 {
+    font-size: 28px;
+    padding: 0 24px;
+  }
+  .toast {
+    max-width: 95vw;
+    text-align: center;
+    pointer-events: none;
+  }
+}
+@media (max-width: 370px) {
+  header button[title="Copy invite link"] svg {
+    display: none;
+  }
+  .character .row {
+    gap: 6px;
+  }
+  .swatches button {
+    width: 26px;
+    height: 26px;
+  }
+  .game .lobby {
+    padding: 10px;
+  }
+  .lobby .option {
+    font-size: 15px;
+  }
+}
+@media (max-height: 620px) and (min-width: 661px) and (max-width: 1040px) {
+  .game .stage,
+  .solo {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .status,
+  .stage > small,
+  .stage > .center,
+  .stage h1,
+  .solo h2 {
+    grid-column: 1/-1;
+  }
+  .board:has(.toolbar) {
+    grid-column: 1/-1;
+    flex-direction: row;
+  }
+  .board:has(.toolbar) canvas {
+    width: 55%;
+  }
+  .toolbar {
+    flex: 1;
+  }
+  .toolbar .palette {
+    grid-template-columns: repeat(5, 1fr);
+    max-width: 205px;
+  }
+}

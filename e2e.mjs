@@ -1,0 +1,193 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+const errors = [];
+const snap = async (p, name) => {
+  if (process.env.SHOTS) {
+    await p.evaluate(() => document.fonts.ready);
+    await p.waitForTimeout(950);
+    await p.screenshot({ path: process.env.SHOTS + "/" + name + ".png" });
+  }
+};
+try {
+  const users = [];
+  for (const name of ["Mallik", "Tanvi", "Jack"]) {
+    const p = await browser.newPage(
+      name === "Jack"
+        ? {
+            viewport: { width: 375, height: 812 },
+            hasTouch: true,
+            isMobile: true,
+          }
+        : { viewport: { width: 1366, height: 768 } },
+    );
+    p.on("pageerror", (e) => errors.push(e.message));
+    p.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    p.setDefaultTimeout(15000);
+    await p.goto(
+      users[0]?.url() || process.env.BASE_URL || "http://127.0.0.1:4173",
+    );
+    if (!users.length) await snap(p, "home");
+    if (users.length) {
+      await p.getByText("Customize", { exact: true }).click();
+      await p
+        .getByText(users.length === 1 ? "Kitty" : "Bear", { exact: true })
+        .click();
+      await p.getByText("Done", { exact: true }).click();
+    }
+    await p.getByPlaceholder("Enter your name").fill(name);
+    await p
+      .getByText(users.length ? "Join room" : "Create room", { exact: true })
+      .click();
+    await p.getByText("Game lobby").waitFor();
+    users.push(p);
+  }
+  const [a, b, c] = users;
+  await a.locator(".option").first().locator("button").first().click();
+  await a.locator(".option").first().locator("button").first().click();
+  await a.locator(".option").nth(2).locator("button").last().click();
+  await b.getByText("20s", { exact: true }).waitFor();
+  await a.locator("summary").click();
+  await a.getByText("Fruits", { exact: true }).click();
+  await b.getByText("Fruits", { exact: true }).waitFor();
+  await a.locator("summary").click();
+  await a.locator('[aria-label="Room creator"]').waitFor();
+  await snap(c, "mobileLobby");
+  await snap(a, "lobby");
+  await a.getByText("Start game").click();
+  const guess = async (p, text) => {
+    const i = p.locator(".chat input");
+    await i.fill(text);
+    await i.press("Enter");
+  };
+  const pixels = (p) => p.locator("canvas").evaluate((c) => c.toDataURL());
+  for (const artist of users) {
+    const [first, last] = users.filter((p) => p !== artist);
+    const word = await artist
+      .locator(".center > button.big")
+      .first()
+      .innerText();
+    await artist.locator(".center > button.big").first().click();
+    const canvas = artist.locator("canvas");
+    await canvas.waitFor();
+    await snap(artist, artist === c ? "mobileDraw" : "drawing");
+    assert(
+      await artist.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    if (artist === a) {
+      for (const [i, key] of [..."pbna"].entries()) {
+        await artist.keyboard.press(key);
+        const bounds = await canvas.boundingBox();
+        await artist.mouse.move(bounds.x + 25, bounds.y + 40 + i * 50);
+        await artist.mouse.down();
+        await artist.mouse.move(bounds.x + 135, bounds.y + 40 + i * 50, {
+          steps: 8,
+        });
+        await artist.mouse.up();
+      }
+      await artist.waitForTimeout(400);
+      const before = await pixels(artist);
+      assert(before === (await pixels(first)), "new ink sync");
+      await artist.keyboard.press("e");
+      const bounds = await canvas.boundingBox();
+      await artist.mouse.move(bounds.x + 70, bounds.y + 40);
+      await artist.mouse.down();
+      await artist.waitForTimeout(650);
+      await artist.mouse.up();
+      assert(before !== (await pixels(artist)), "hold removed line");
+      assert((await pixels(artist)) === (await pixels(first)), "hold sync");
+      await artist.keyboard.press("Control+z");
+      await artist.waitForTimeout(300);
+      assert(before === (await pixels(first)), "restore line");
+    }
+    if (artist === c) {
+      await artist.getByTitle("Paintball (A)").tap();
+      await canvas.tap();
+      await artist.waitForTimeout(250);
+      assert(
+        (await pixels(artist)) === (await pixels(first)),
+        "touch paintball",
+      );
+    }
+    const box = await canvas.boundingBox();
+    await artist.keyboard.press("m");
+    await artist.mouse.move(box.x + 35, box.y + 45);
+    await artist.mouse.down();
+    await artist.mouse.move(box.x + 160, box.y + 150, { steps: 8 });
+    await artist.mouse.up();
+    await artist.keyboard.press("6");
+    await artist.keyboard.press("g");
+    await canvas.click();
+    await artist.waitForTimeout(300);
+    assert.equal(
+      (await pixels(first)) === (await pixels(artist)),
+      true,
+      "fill mismatch",
+    );
+    await artist.keyboard.press("Control+z");
+    await artist.waitForTimeout(250);
+    assert.equal(
+      (await pixels(first)) === (await pixels(artist)),
+      true,
+      "undo mismatch",
+    );
+    await guess(first, "wrongguess");
+    await first.locator(".feed .wrong").waitFor();
+    if (word.length >= 2) {
+      await guess(first, word + "x");
+      await first.getByText("So close!", { exact: false }).waitFor();
+      assert.equal(
+        await last.getByText("So close!", { exact: false }).count(),
+        0,
+      );
+    }
+    await guess(first, word);
+    await first.getByText("Artist chat").waitFor();
+    await first.locator(".feed .correct").waitFor();
+    await first.locator(".hat").waitFor();
+    await guess(first, "private note");
+    await artist.getByText("private note", { exact: false }).waitFor();
+    assert.equal(
+      await last.getByText("private note", { exact: false }).count(),
+      0,
+    );
+    if (artist === a) {
+      await first.reload();
+      await first.getByText("Artist chat").waitFor();
+      await first.waitForTimeout(400);
+      assert.equal(
+        (await pixels(first)) === (await pixels(artist)),
+        true,
+        "reload mismatch",
+      );
+    }
+    await guess(last, word);
+    await first.locator(".votes button").first().click();
+    await artist
+      .locator(".votes button")
+      .first()
+      .getByText("1")
+      .or(artist.locator(".votes button").first().filter({ hasText: "1" }))
+      .waitFor();
+    console.log("Passed turn", word);
+  }
+  await a.getByText("Game over!").waitFor();
+  const ready = a.waitForEvent("download");
+  await a.getByText("Save highlight sheet").click();
+  const png = await ready;
+  assert.equal(png.suggestedFilename(), "Scrawl-favorites.png");
+  assert.equal(await png.failure(), null);
+  await a.getByText("Gallery (3)").click();
+  await a.getByText("Replay", { exact: true }).waitFor();
+  await a.keyboard.press("Escape");
+  await a.getByText("Play again").click();
+  await b.getByText("Game lobby").waitFor();
+  assert.deepEqual(errors, []);
+  console.log("Passed three-player game");
+} finally {
+  await browser.close();
+}

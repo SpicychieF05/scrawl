@@ -1,0 +1,42 @@
+# Scrawl
+
+A browser drawing party for 2–10 friends. React and Canvas handle the interface. A single Node process serves the built app and runs the Socket.IO game server.
+
+## Start
+
+Use Node.js 24 and npm. Run these commands from the project folder.
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+Open http://127.0.0.1:4173. Use a separate browser profile or an incognito window to play a second seat on one computer. A second tab in the same profile takes over the existing seat. Choose Solo studio to draw without a room.
+
+For development keep the server running and run `npm run dev` in another terminal. Vite proxies Socket.IO to the local server. Restart npm start after editing server code.
+
+## Playing
+
+Create a room, share its link or six-character code, and set the round count, draw time and seats. Optional custom English prompts accept commas or newlines. Use three or more distinct prompts for custom-only games. Small custom pools repeat when exhausted. The host can lock an active game against new players. Joining mid-game permits immediate guesses and adds you to the drawing rotation next round.
+
+The host can set word-choice time from 5 to 60 seconds in the lobby. It defaults to 15 seconds. Select one or more topics in Custom words & topics for a themed game. Topic packs recycle when exhausted. Custom-only mode overrides the topic filters. Hints reveal at 40% and 70% for five or more letters, plus 85% for eight or more. Correct guesses earn 100–500 based on remaining time. The artist earns up to 300 for coverage and 200 for speed. Ties use correct guesses then join order. Votes do not affect scores.
+
+Correct guessers and the artist share a private conversation. Wrong guesses are red in the room chat. One-edit near misses are orange and correct answers green, both visible only to the sender. A gear marks the creator. The yellow top hat moves with the leaderboard. Chat is limited to five messages in three seconds per player.
+
+Pen P, brush B, pencil N, paintball A, eraser E (drag to rub out pixels, hold for 480 ms to remove one stroke), bucket G, mirror M, size [ and ], colors 1–9, undo Ctrl/Cmd+Z. Clear can be undone. Summaries compress pauses for replay. Save individual drawings as PNG or take a highlight sheet of up to six favorite drawings from the final results before the host resets.
+
+## Verification
+
+- `npm test` runs the game logic tests, including a simulated ten-seat, ten-round match.
+- `npm run build` checks strict TypeScript and creates dist.
+- `npm run e2e` needs a running default local server, a fresh production build and installed Chrome. It opens three independent Playwright contexts. Set SHOTS to an existing directory to capture screenshots.
+
+## Hosting and limits
+
+The server binds to loopback by default. Local invite links only work on this computer. For remote friends deploy the entire project to one persistent Node service that supports WebSockets. Set HOST to 0.0.0.0 and use the service's PORT. Build with npm ci and npm run build, start with npm start. Use a secure HTTPS address for all players. Static-only hosting cannot run the server.
+
+Rooms, messages and drawings live in memory. Restarting the server loses rooms. A lost connection reserves a seat for 30 seconds from server detection. Leaving deliberately releases it immediately. Empty rooms and rooms inactive for an hour are discarded. Guest identity and preferences use browser storage. No third-party tracking or external font requests.
+
+Designed for trusted groups. Treat invitation links as private. The host can remove someone, but this is not a permanent ban. Before opening a public service, add server-wide traffic and storage limits and load-test large galleries on the target host. No persistent accounts, automated content moderation or multi-server coordination.
+

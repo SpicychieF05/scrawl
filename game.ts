@@ -1,0 +1,460 @@
+import { randomInt, randomUUID } from "node:crypto";
+import type { Socket } from "socket.io";
+import {
+  initial,
+  palette,
+  sizes,
+  type Player,
+  type Settings,
+  type Chat,
+  type Art,
+  type Phase,
+  type View,
+  type Op,
+} from "./src/shared.ts";
+import { topics } from "./src/shared.ts";
+import { packs } from "./packs.ts";
+import { words } from "./words.ts";
+export const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, "")
+    .trim()
+    .replace(/ +/g, " ");
+export function close(a: string, b: string) {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < Math.min(a.length, b.length) && a[i] === b[i]) i++;
+  if (a.length !== b.length)
+    return a.length > b.length
+      ? a.slice(i + 1) === b.slice(i)
+      : a.slice(i) === b.slice(i + 1);
+  return (
+    a.slice(i + 1) === b.slice(i + 1) ||
+    (a[i] === b[i + 1] &&
+      a[i + 1] === b[i] &&
+      a.slice(i + 2) === b.slice(i + 2))
+  );
+}
+export const points = (remaining: number, total: number) =>
+  Math.max(100, Math.round(100 + 400 * Math.min(1, remaining / total)));
+const sample = <T>(list: T[]) => list[randomInt(list.length)];
+const limit = (n: number, max: number) =>
+  Number.isInteger(n) && n >= 0 && n <= max;
+export const customWords = (s: string) => [
+  ...new Set(
+    s
+      .toLowerCase()
+      .split(/[,\n]/)
+      .map((w) => w.trim().replace(/ +/g, " "))
+      .filter((w) => /^[a-z][a-z -]{0,26}[a-z]$/.test(w)),
+  ),
+];
+export class Room {
+  players: Player[] = [];
+  sockets = new Map<string, Socket>();
+  keys = new Map<string, string>();
+  code: string;
+  settings = { ...initial };
+  creator = "";
+  host = "";
+  phase: Phase = "lobby";
+  deadline = 0;
+  round = 0;
+  turn = 0;
+  queue: string[] = [];
+  drawer = "";
+  artist = "";
+  word = "";
+  choices: string[] = [];
+  used = new Set<string>();
+  hits: Record<string, number> = {};
+  votes: Record<string, number> = {};
+  chat: Chat[] = [];
+  ops: Op[] = [];
+  gallery: Art[] = [];
+  reveals: number[] = [];
+  mask = "";
+  lone = 0;
+  touched = Date.now();
+  constructor(code: string) {
+    this.code = code;
+  }
+  get online() {
+    return this.players.filter((p) => !p.away);
+  }
+  get up() {
+    return Object.values(this.votes).filter((x) => x === 1).length;
+  }
+  get down() {
+    return Object.keys(this.votes).length - this.up;
+  }
+  get active() {
+    return this.phase !== "lobby" && this.phase !== "end";
+  }
+  get duration() {
+    return this.settings.time * 1000;
+  }
+  join(socket: Socket, key: string, name: string, look: number[]) {
+    let p = this.players.find((p) => this.keys.get(key) === p.id);
+    if (!p) {
+      if (this.settings.lock && this.active) return "This game is locked.";
+      if (this.players.length >= this.settings.max) return "This room is full.";
+      const base = name
+        .trim()
+        .replace(/[^\p{L}\p{N} _!.-]/gu, "")
+        .slice(0, 16);
+      if (base.length < 2) return "Enter at least two letters or numbers.";
+      name = base;
+      for (
+        let i = 2;
+        this.players.some((x) => x.name.toLowerCase() === name.toLowerCase());
+        i++
+      )
+        name = base.slice(0, 13) + " " + i;
+      p = { id: randomUUID(), name, look, score: 0, hits: 0, away: 0 };
+      this.players.push(p);
+      this.keys.set(key, p.id);
+      this.creator ||= p.id;
+      if (!this.host) this.host = p.id;
+      this.message(name + " joined");
+    }
+    const old = this.sockets.get(p.id);
+    this.sockets.set(p.id, socket);
+    if (old && old !== socket) {
+      old.emit("removed", "Your seat is open in another tab.");
+      old.disconnect();
+    }
+    p.away = 0;
+    if (this.online.length > 1) this.lone = 0;
+    this.touched = Date.now();
+    this.sync();
+    socket.emit("history", this.turn, this.ops);
+    if (this.phase === "end") socket.emit("gallery", this.gallery);
+    return p;
+  }
+  sync() {
+    for (const [me, s] of this.sockets) {
+      const drawing = me === this.drawer;
+      const view: View = {
+        code: this.code,
+        players: this.players,
+        me,
+        creator: this.creator,
+        host: this.host,
+        phase: this.phase,
+        deadline: this.deadline,
+        now: Date.now(),
+        round: this.round,
+        turn: this.turn,
+        drawer: this.drawer,
+        settings: {
+          ...this.settings,
+          custom: me === this.host ? this.settings.custom : "",
+        },
+        word: drawing || this.phase === "summary" ? this.word : "",
+        choices: drawing && this.phase === "pick" ? this.choices : [],
+        mask: this.mask,
+        hits: this.hits,
+        chat: this.chat.filter((c) =>
+          c.recipient
+            ? c.recipient === me
+            : !c.private || this.hits[me] || drawing,
+        ),
+        up: this.up,
+        down: this.down,
+        vote: this.votes[me] || 0,
+      };
+      s.emit("view", view);
+    }
+  }
+  message(
+    text: string,
+    name = "",
+    priv = false,
+    result?: Chat["result"],
+    recipient?: string,
+  ) {
+    this.chat.push({ name, text, result, recipient, private: priv });
+    if (this.chat.length > 80) this.chat.shift();
+  }
+  set(phase: Phase, ms = 0) {
+    this.phase = phase;
+    this.deadline = ms ? Date.now() + ms : 0;
+    this.touched = Date.now();
+    this.sync();
+  }
+  configure(s: Settings) {
+    if (
+      !s ||
+      !limit(s.choiceTime, 60) ||
+      s.choiceTime < 5 ||
+      s.choiceTime % 5 ||
+      !Array.isArray(s.topics) ||
+      s.topics.length > topics.length ||
+      !s.topics.every((t) => topics.includes(t)) ||
+      !limit(s.rounds, 10) ||
+      s.rounds < 1 ||
+      !limit(s.time, 180) ||
+      s.time < 30 ||
+      s.time % 10 ||
+      !limit(s.max, 10) ||
+      s.max < Math.max(2, this.players.length) ||
+      typeof s.custom !== "string" ||
+      s.custom.length > 4000
+    )
+      return;
+    this.settings = {
+      choiceTime: s.choiceTime,
+      topics: [...new Set(s.topics)],
+      rounds: s.rounds,
+      time: s.time,
+      max: s.max,
+      custom: s.custom,
+      only: !!s.only,
+      lock: !!s.lock,
+    };
+    this.sync();
+  }
+  reset() {
+    for (const p of this.players) {
+      p.score = p.hits = 0;
+    }
+    this.round = 0;
+    this.queue = [];
+    this.gallery = [];
+    this.used.clear();
+    this.chat = [];
+    this.drawer = "";
+    this.ops = [];
+    this.hits = {};
+    this.word = "";
+    this.lone = 0;
+    this.set("lobby");
+  }
+  next() {
+    this.queue = this.queue.filter((id) =>
+      this.online.some((p) => p.id === id),
+    );
+    if (!this.queue.length) {
+      if (this.round >= this.settings.rounds) return this.finish();
+      if (!this.online.length) return;
+      this.round++;
+      this.queue = this.online.map((p) => p.id);
+    }
+    this.turn++;
+    this.drawer = this.queue.shift()!;
+    this.artist = this.players.find((p) => p.id === this.drawer)!.name;
+    this.ops = [];
+    this.chat = [];
+    this.hits = {};
+    this.votes = {};
+    this.word = this.mask = "";
+    const custom = customWords(this.settings.custom);
+    this.choices = [];
+    const themed = this.settings.topics.flatMap((t) => packs[t]);
+    const poolWords = this.settings.only
+      ? custom
+      : themed.length
+        ? [...themed, ...custom]
+        : [];
+    for (const group of words) {
+      if (poolWords.length) {
+        const remaining = poolWords.filter(
+          (w) => !this.choices.some((c) => norm(c) === norm(w)),
+        );
+        let fresh = remaining.filter((w) => !this.used.has(norm(w)));
+        if (!fresh.length) {
+          this.used.clear();
+          for (const c of this.choices) this.used.add(norm(c));
+          fresh = remaining;
+        }
+        const chosen = sample(
+          fresh.length
+            ? fresh
+            : poolWords.filter((w) => !this.choices.includes(w)),
+        );
+        this.choices.push(chosen);
+        this.used.add(norm(chosen));
+        continue;
+      }
+      const available = (arr: string[]) =>
+        arr.filter((w) => !this.used.has(norm(w)) && !this.choices.includes(w));
+      let pool = available(
+        this.settings.only || (!this.choices.length && custom.length)
+          ? custom
+          : group,
+      );
+      if (!pool.length)
+        pool = available(this.settings.only ? custom : words.flat());
+      if (!pool.length) pool = custom.filter((w) => !this.choices.includes(w));
+      const w = sample(pool);
+      this.choices.push(w);
+      this.used.add(norm(w));
+    }
+    this.set("pick", this.settings.choiceTime * 1000);
+  }
+  choose(i: number) {
+    this.word = this.choices[i];
+    this.mask = this.word.replace(/[a-z]/g, "_");
+    this.reveals = [];
+    const slots = [...this.word].flatMap((c, i) =>
+      /[a-z]/.test(c) ? [i] : [],
+    );
+    const n = slots.length >= 8 ? 3 : slots.length >= 5 ? 2 : 0;
+    while (this.reveals.length < n)
+      this.reveals.push(slots.splice(randomInt(slots.length), 1)[0]);
+    this.set("draw", this.duration);
+  }
+  guess(p: Player, text: string) {
+    text = text.trim().replace(/[\x00-\x1f]/g, " ");
+    if (!text || text.length > 80) return;
+    if (this.phase === "lobby") {
+      this.message(text, p.name);
+      this.sync();
+      return;
+    }
+    if (this.phase !== "draw" || Date.now() >= this.deadline) return;
+    if (this.hits[p.id] || p.id === this.drawer) {
+      this.message(text, p.name, true);
+      this.sync();
+      return;
+    }
+    const a = norm(text),
+      b = norm(this.word);
+    if (a === b) {
+      const n = points(this.deadline - Date.now(), this.duration);
+      this.hits[p.id] = n;
+      p.score += n;
+      p.hits++;
+      this.message(text, p.name, false, "correct", p.id);
+      this.message(p.name + " guessed it!  +" + n);
+      if (this.allGuessed()) return this.summary();
+    } else if (close(a, b)) {
+      this.message(text, p.name, false, "close", p.id);
+    } else this.message(text, p.name, false, "wrong");
+    this.sync();
+  }
+  allGuessed() {
+    const others = this.online.filter((p) => p.id !== this.drawer);
+    return others.length > 0 && others.every((p) => this.hits[p.id]);
+  }
+  summary() {
+    const artist = this.players.find((p) => p.id === this.drawer);
+    const earned = Object.values(this.hits);
+    if (artist && earned.length) {
+      const total =
+        this.players.filter((p) => p !== artist && !this.hits[p.id]).length +
+        earned.length;
+      const avg = earned.reduce((s, n) => s + n, 0) / earned.length;
+      const bonus = Math.round((300 * earned.length) / total + (avg - 100) / 2);
+      artist.score += bonus;
+      this.hits[artist.id] = bonus;
+    }
+    this.sockets.get(this.drawer)?.emit("history", this.turn, this.ops);
+    this.set("summary", 8000);
+  }
+  archive() {
+    if (this.word)
+      this.gallery.push({
+        word: this.word,
+        artist: this.artist,
+        ops: this.ops,
+        up: this.up,
+        down: this.down,
+      });
+  }
+  finish() {
+    if (this.phase === "summary" || this.phase === "draw") this.archive();
+    this.set("end");
+    for (const s of this.sockets.values()) s.emit("gallery", this.gallery);
+  }
+  remove(id: string) {
+    this.sockets.delete(id);
+    this.players = this.players.filter((p) => p.id !== id);
+    for (const [key, value] of this.keys)
+      if (value === id) this.keys.delete(key);
+    if (this.host === id) {
+      const host = this.online[0] || this.players[0];
+      this.host = host?.id || "";
+      if (host) {
+        this.message(host.name + " is now host");
+        this.sockets.get(host.id)?.emit("notice", "You are now host");
+      }
+    }
+    if (this.drawer === id && this.phase === "draw") this.summary();
+    else if (this.drawer === id && this.phase === "pick") this.next();
+    else this.sync();
+  }
+  tick(now: number) {
+    for (const p of this.players)
+      if (p.away && now - p.away >= 30000) this.remove(p.id);
+    if (!this.active) return;
+    if (this.online.length < 2) {
+      this.lone ||= now;
+      if (now - this.lone >= 30000) return this.finish();
+    } else this.lone = 0;
+    if (now >= this.deadline) {
+      if (this.phase === "starting") this.next();
+      else if (this.phase === "pick") this.choose(randomInt(3));
+      else if (this.phase === "draw") this.summary();
+      else if (this.phase === "summary") {
+        if (!this.online.length) return;
+        this.archive();
+        this.word = "";
+        this.next();
+      }
+    } else if (this.phase === "draw") {
+      if (this.allGuessed()) return this.summary();
+      const elapsed = 1 - (this.deadline - now) / this.duration;
+      this.reveals.forEach((pos, i) => {
+        if (elapsed >= [0.4, 0.7, 0.85][i] && this.mask[pos] === "_") {
+          this.mask =
+            this.mask.slice(0, pos) + this.word[pos] + this.mask.slice(pos + 1);
+          this.sync();
+        }
+      });
+    }
+  }
+  ink(o: Op) {
+    if (
+      !o ||
+      (o.tool === "remove" &&
+        (!o.start ||
+          o.points?.length !== 0 ||
+          !limit(o.target ?? -1, this.ops.length - 1))) ||
+      ![
+        "remove",
+        "pen",
+        "pencil",
+        "paintball",
+        "brush",
+        "eraser",
+        "fill",
+        "mirror",
+        "clear",
+        "undo",
+      ].includes(o.tool) ||
+      !limit(o.color, palette.length - 1) ||
+      !limit(o.size, sizes.length - 1) ||
+      !Array.isArray(o.points) ||
+      o.points.length > 128 ||
+      o.points.length % 2 ||
+      !o.points.every((v, i) => limit(v, i % 2 ? 599 : 799)) ||
+      (!o.points.length && !["undo", "clear", "remove"].includes(o.tool))
+    )
+      return;
+    const op = {
+      target: o.tool === "remove" ? o.target : undefined,
+      tool: o.tool,
+      color: o.color,
+      size: o.size,
+      points: o.points,
+      start: !!o.start,
+      t: this.duration - this.deadline + Date.now(),
+    };
+    this.ops.push(op);
+    for (const [id, s] of this.sockets)
+      if (id !== this.drawer) s.emit("op", this.turn, op);
+  }
+}

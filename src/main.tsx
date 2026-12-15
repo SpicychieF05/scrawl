@@ -1,0 +1,928 @@
+import { createRoot } from "react-dom/client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { io } from "socket.io-client";
+import {
+  CircleHelp,
+  Volume2,
+  VolumeX,
+  Sun,
+  Moon,
+  Dices,
+  ChevronRight,
+  ChevronLeft,
+  Users,
+  Plus,
+  ArrowRight,
+  Paintbrush,
+  Check,
+  Copy,
+  X,
+  Settings as Gear,
+  Send,
+  LogOut,
+  ThumbsUp,
+  ThumbsDown,
+  Pencil,
+  Clock3,
+  SlidersHorizontal,
+  Images,
+  Play,
+  Link2,
+} from "lucide-react";
+import "@fontsource/lilita-one/latin-400.css";
+import "@fontsource-variable/nunito/index.css";
+import "./style.css";
+import {
+  type View,
+  type Op,
+  type Art,
+  type Settings,
+  topics,
+  rank,
+} from "./shared";
+import { Backdrop, Logo, Buddy, colors } from "./art";
+import { Ink, Board, Replay, highlights } from "./board";
+
+const socket = io({ autoConnect: false });
+const ink = new Ink();
+let current: View | null = null;
+let offset = 0;
+const invite =
+  location.pathname.match(/^\/room\/([A-Z0-9]{6})/i)?.[1]?.toUpperCase() || "";
+const random = (n: number) => Math.floor(Math.random() * n);
+const profile = () => [random(8), random(5), random(5), random(3)];
+const token =
+  localStorage.seat ||
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) =>
+    x.toString(16).padStart(2, "0"),
+  ).join("");
+localStorage.seat = token;
+let sound: AudioContext | undefined;
+function beep(f = 520) {
+  if (!sound || localStorage.muted === "yes") return;
+  const o = sound.createOscillator(),
+    g = sound.createGain();
+  o.frequency.value = f;
+  o.connect(g);
+  g.connect(sound.destination);
+  g.gain.setValueAtTime(0.07, sound.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, sound.currentTime + 0.19);
+  o.start();
+  o.stop(sound.currentTime + 0.2);
+}
+window.addEventListener("pointerdown", () => {
+  sound ??= new AudioContext();
+  void sound.resume();
+});
+const act = (kind: string, value?: unknown) => {
+  if (socket.connected) socket.emit("action", kind, value, current?.turn);
+};
+function Modal({
+  children,
+  close,
+}: {
+  children: ReactNode;
+  close: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} onCancel={close}>
+      <button className="close" onClick={close} aria-label="Close">
+        <X />
+      </button>
+      {children}
+    </dialog>
+  );
+}
+function App() {
+  const [v, V] = useState<View | null>(null),
+    [modal, M] = useState(""),
+    [note, N] = useState(""),
+    [offline, O] = useState(false);
+  const [muted, U] = useState(localStorage.muted === "yes"),
+    [dark, D] = useState(localStorage.dark === "yes");
+  const [name, A] = useState<string>(localStorage.nickname || ""),
+    [look, L] = useState<number[]>(
+      localStorage.look
+        ? [...JSON.parse(localStorage.look), 0].slice(0, 4)
+        : [0, 0, 0, 0],
+    );
+  const [code, C] = useState(invite),
+    [join, J] = useState(!!invite),
+    [solo, S] = useState(false),
+    [gallery, G] = useState<Art[]>([]);
+  const [busy, B] = useState(false),
+    [practice] = useState(() => new Ink());
+  const toast = useRef(0);
+  function notice(s: string) {
+    N(s);
+    clearTimeout(toast.current);
+    toast.current = window.setTimeout(() => N(""), 3300);
+  }
+  function enter(id: string) {
+    if (name.trim().length < 2)
+      return notice("Choose a nickname with at least 2 characters");
+    if (join && id.length !== 6)
+      return notice("Enter the 6-character room code");
+    localStorage.nickname = name.trim();
+    localStorage.look = JSON.stringify(look);
+    B(true);
+    socket.connect();
+    socket.emit("join", { name, look, code: id, key: token });
+  }
+  function home(msg = "") {
+    sessionStorage.removeItem("last");
+    socket.disconnect();
+    current = null;
+    V(null);
+    B(false);
+    O(false);
+    S(false);
+    M("");
+    J(false);
+    C("");
+    G([]);
+    ink.reset();
+    history.replaceState({}, "", "/");
+    if (msg) notice(msg);
+  }
+  useEffect(() => {
+    socket.on("connect", () => {
+      if (current)
+        socket.emit("join", {
+          name: localStorage.nickname,
+          look: JSON.parse(localStorage.look),
+          key: token,
+          code: current.code,
+        });
+    });
+    socket.on("connect_error", () => {
+      if (!current) {
+        socket.disconnect();
+        B(false);
+        notice("Cannot reach the game server");
+      } else O(true);
+    });
+    socket.on("disconnect", () => {
+      if (current) O(true);
+    });
+    socket.on("removed", home);
+    socket.on("notice", (msg: string) => {
+      if (
+        current &&
+        ["This room is full.", "This game is locked."].includes(msg)
+      )
+        home(msg);
+      else if (current && msg.includes("Room not found")) home(msg);
+      else {
+        B(false);
+        notice(msg);
+      }
+    });
+    socket.on("view", (view: View) => {
+      if (view.turn !== current?.turn) ink.reset();
+      if (
+        view.phase !== current?.phase ||
+        view.players.length !== current?.players.length
+      )
+        beep();
+      else if (view.hits[view.me] && !current?.hits[view.me]) beep(900);
+      if (view.phase === "lobby") G([]);
+      if (!current) history.replaceState({}, "", "/room/" + view.code);
+      current = view;
+      offset = view.now - Date.now();
+      V(view);
+      O(false);
+      B(false);
+    });
+    socket.on("op", (turn: number, op: Op) => {
+      if (current?.turn === turn) ink.add(op);
+    });
+    socket.on("history", (turn: number, ops: Op[]) => {
+      if (current?.turn === turn) {
+        ink.reset(ops);
+        V({ ...current });
+      }
+    });
+    socket.on("gallery", G);
+    if (invite && name && sessionStorage.last === invite) enter(invite);
+  }, []);
+  useEffect(() => {
+    if (v) sessionStorage.last = v.code;
+    else if (!invite) sessionStorage.removeItem("last");
+  }, [v?.code]);
+  function edit(i: number, n: number) {
+    L(look.map((x, j) => (i === j ? n : x)));
+  }
+  const room = v?.code;
+  async function copy() {
+    const url = location.origin + "/room/" + room;
+    try {
+      await navigator.clipboard.writeText(url);
+      notice("Invite link copied!");
+    } catch {
+      prompt("Copy this invite link", url);
+    }
+  }
+  return (
+    <div className={"app" + (dark ? " dark" : "")}>
+      <Backdrop />
+      <header>
+        <div className="row">
+          {v || solo ? (
+            <button onClick={() => M("leave")}>
+              <LogOut />
+              Leave
+            </button>
+          ) : (
+            <button onClick={() => M("help")}>
+              <CircleHelp />
+              How to play
+            </button>
+          )}
+          {v && (
+            <button onClick={copy} title="Copy invite link">
+              <Link2 />
+              {room}
+              <Copy size={16} />
+            </button>
+          )}
+        </div>
+        {(v || solo) && <Logo />}
+        <div className="row">
+          <button
+            aria-label="Toggle sound"
+            title="Sound"
+            onClick={() => {
+              localStorage.muted = muted ? "no" : "yes";
+              U(!muted);
+              beep();
+            }}
+          >
+            {muted ? <VolumeX /> : <Volume2 />}
+          </button>
+          <button
+            aria-label="Toggle theme"
+            title="Theme"
+            onClick={() => {
+              localStorage.dark = dark ? "no" : "yes";
+              D(!dark);
+            }}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
+        </div>
+      </header>
+      {offline && (
+        <strong className="toast">
+          Reconnecting… Your seat is held for 30s
+        </strong>
+      )}
+      {!v && !solo && (
+        <main className="home">
+          <Logo />
+          <p className="tag">Draw it. Guess it. Laugh together.</p>
+          <section className="paper entry">
+            <div className="character">
+              <button
+                className="plain avatar"
+                onClick={() => M("edit")}
+                aria-label="Customize avatar"
+              >
+                <Buddy look={look} />
+              </button>
+              <div className="row">
+                <button onClick={() => M("edit")}>
+                  <SlidersHorizontal />
+                  Customize
+                </button>
+                <button
+                  title="Randomize avatar"
+                  aria-label="Randomize avatar"
+                  onClick={() => L(profile())}
+                >
+                  <Dices />
+                </button>
+              </div>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                enter(join ? code : "");
+              }}
+            >
+              <label>
+                Nickname
+                <input
+                  value={name}
+                  onChange={(e) => A(e.target.value)}
+                  placeholder="Enter your name"
+                  maxLength={16}
+                  autoComplete="off"
+                />
+              </label>
+              {join && (
+                <label>
+                  Room code
+                  <input
+                    maxLength={6}
+                    value={code}
+                    onChange={(e) => C(e.target.value.trim().toUpperCase())}
+                    placeholder="6-character code"
+                  />
+                </label>
+              )}
+              <button disabled={busy} className="yellow big">
+                {join ? <Users /> : <Plus />}
+                {busy ? "Connecting…" : join ? "Join room" : "Create room"}
+                <ArrowRight className="arrow" />
+              </button>
+              <button
+                type="button"
+                className="big"
+                onClick={() => {
+                  J(!join);
+                  C("");
+                }}
+              >
+                {join ? <ChevronLeft /> : <Users />}
+                {join ? "Back" : "Join room"}
+              </button>
+            </form>
+          </section>
+          <button className="plain studio" onClick={() => S(true)}>
+            <Paintbrush />
+            Solo studio
+            <ChevronRight />
+          </button>
+        </main>
+      )}
+      {solo && (
+        <main className="solo paper">
+          <h2>Solo studio</h2>
+          <Board ink={practice} send={() => {}} solo />
+        </main>
+      )}
+      {v && (
+        <Game
+          key={v.phase === "end" ? "end" : "game"}
+          v={v}
+          copy={copy}
+          gallery={gallery}
+        />
+      )}
+      {modal === "leave" && (
+        <Modal close={() => M("")}>
+          <h2>{solo ? "Leave studio?" : "Leave this room?"}</h2>
+          <p>
+            {solo
+              ? "Your sketch stays here until you refresh."
+              : "Leaving gives up your seat and score."}
+          </p>
+          <button
+            className="yellow"
+            onClick={() => {
+              if (solo) home();
+              else if (socket.connected) act("leave");
+              else home();
+            }}
+          >
+            Leave
+          </button>
+        </Modal>
+      )}
+      {modal === "help" && (
+        <Modal close={() => M("")}>
+          <h2>How to play</h2>
+          <p>1. Create a room and send the invite to 1–9 friends.</p>
+          <p>
+            2. Pick a secret word and draw it. Try the mirror brush for
+            perfectly matched wings, ears or eyes!
+          </p>
+          <p>
+            3. Type guesses in chat. Guess quickly for up to 500 points. As the
+            artist, help everyone guess to earn more.
+          </p>
+          <p>Vote after each turn and save your favorites from the gallery.</p>
+          <button className="yellow" onClick={() => M("")}>
+            Got it
+          </button>
+        </Modal>
+      )}
+      {modal === "edit" && (
+        <Modal close={() => M("")}>
+          <h2>Your character</h2>
+          <Buddy look={look} />
+          <div className="row kinds">
+            {["Blob", "Kitty", "Bear"].map((n, i) => (
+              <button
+                key={n}
+                className={look[3] === i ? "active" : ""}
+                aria-pressed={look[3] === i}
+                onClick={() => edit(3, i)}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+          <div className="row swatches">
+            {colors.map((color, i) => (
+              <button
+                key={color}
+                aria-label={"Color " + (i + 1)}
+                style={{ background: color }}
+                onClick={() => edit(0, i)}
+              >
+                {i === look[0] && <Check />}
+              </button>
+            ))}
+          </div>
+          {["Expression", "Headwear"].map((label, i) => (
+            <div className="row cycle" key={i}>
+              <button onClick={() => edit(i + 1, (look[i + 1] + 4) % 5)}>
+                <ChevronLeft />
+              </button>
+              {label} {look[i + 1] + 1}/5
+              <button onClick={() => edit(i + 1, (look[i + 1] + 1) % 5)}>
+                <ChevronRight />
+              </button>
+            </div>
+          ))}
+          <button
+            className="yellow big"
+            onClick={() => {
+              localStorage.look = JSON.stringify(look);
+              M("");
+            }}
+          >
+            Done
+          </button>
+        </Modal>
+      )}
+      {note && (
+        <div role="status" className="toast">
+          {note}
+        </div>
+      )}
+    </div>
+  );
+}
+function ChatBox({ v }: { v: View }) {
+  const [text, T] = useState(""),
+    ref = useRef<HTMLDivElement>(null);
+  const privateMode =
+    v.phase === "draw" && (v.me === v.drawer || !!v.hits[v.me]);
+  useEffect(() => {
+    if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
+  }, [v.chat]);
+  useEffect(() => T(""), [privateMode, v.turn]);
+  return (
+    <section className="paper chat">
+      <h3>{privateMode ? "Artist chat" : "Room chat"}</h3>
+      <div className="feed" aria-live="polite" ref={ref}>
+        {v.chat.map((m, i) => (
+          <div
+            className={
+              m.result === "close"
+                ? "closeGuess"
+                : (m.result ?? (m.private ? "whisper" : m.name ? "" : "system"))
+            }
+            key={i}
+          >
+            {m.name && <b>{m.name} </b>}
+            {m.text}
+            {m.result && (
+              <small>
+                {" "}
+                {m.result === "correct"
+                  ? "✓ Correct"
+                  : m.result === "close"
+                    ? "≈ So close!"
+                    : "✗"}
+              </small>
+            )}
+          </div>
+        ))}
+      </div>
+      {privateMode && (
+        <small>
+          {v.me !== v.drawer ? "You guessed it! " : ""}Only the artist and
+          correct guessers can see new messages.
+        </small>
+      )}
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (text.trim()) act("chat", text);
+          T("");
+        }}
+      >
+        <input
+          value={text}
+          maxLength={80}
+          onChange={(e) => T(e.target.value)}
+          disabled={!["draw", "lobby"].includes(v.phase)}
+          placeholder={
+            privateMode
+              ? "Private chat…"
+              : v.phase === "draw"
+                ? "Type a guess…"
+                : "Say hello…"
+          }
+        />
+        <button title="Send" className="yellow">
+          <Send />
+        </button>
+      </form>
+    </section>
+  );
+}
+function Lobby({ v, copy }: { v: View; copy: () => void }) {
+  const host = v.host === v.me,
+    s = v.settings,
+    can = v.players.filter((p) => !p.away).length >= 2;
+  const custom = useRef<HTMLTextAreaElement>(null);
+  const change = (patch: Partial<Settings>) =>
+    act("settings", {
+      ...s,
+      custom: custom.current?.value ?? s.custom,
+      ...patch,
+    });
+  return (
+    <section className="paper lobby">
+      <h2>Game lobby</h2>
+      <button className="invite" onClick={copy}>
+        <Copy />
+        Copy invite link
+      </button>
+      {(
+        [
+          ["rounds", "Rounds", 1, 10, 1],
+          ["time", "Draw time", 30, 180, 10],
+          ["choiceTime", "Choose word", 5, 60, 5],
+          ["max", "Seats", Math.max(2, v.players.length), 10, 1],
+        ] as const
+      ).map(([k, label, min, max, step]) => (
+        <div key={k} className="row option">
+          {label}
+          <div className="row">
+            <button
+              disabled={!host || s[k] <= min}
+              onClick={() => change({ [k]: s[k] - step })}
+            >
+              −
+            </button>
+            <strong>
+              {s[k]}
+              {k === "time" || k === "choiceTime" ? "s" : ""}
+            </strong>
+            <button
+              disabled={!host || s[k] >= max}
+              onClick={() => change({ [k]: s[k] + step })}
+            >
+              +
+            </button>
+          </div>
+        </div>
+      ))}
+      <label>
+        <input
+          type="checkbox"
+          disabled={!host}
+          checked={s.lock}
+          onChange={() => change({ lock: !s.lock })}
+        />{" "}
+        Lock once started
+      </label>
+      {host && (
+        <details>
+          <summary>
+            Custom words & topics ·{" "}
+            {s.only
+              ? "Custom only"
+              : s.topics.length
+                ? s.topics.length + " selected"
+                : "All words"}
+          </summary>
+          <div className="packs">
+            {topics.map((t) => (
+              <button
+                key={t}
+                disabled={s.only}
+                className={s.topics.includes(t) ? "active" : ""}
+                aria-pressed={s.topics.includes(t)}
+                onClick={() =>
+                  change({
+                    topics: s.topics.includes(t)
+                      ? s.topics.filter((x) => x !== t)
+                      : [...s.topics, t],
+                  })
+                }
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          <small>
+            Pick one or more topics, or leave all off for the full word list.
+            Your own words mix in too.
+          </small>
+          <textarea
+            ref={custom}
+            placeholder="Separate words with commas"
+            defaultValue={s.custom}
+            maxLength={4000}
+            onBlur={(e) => change({ custom: e.target.value })}
+          />
+          <label>
+            <input
+              type="checkbox"
+              checked={s.only}
+              onChange={() => change({ only: !s.only })}
+            />{" "}
+            Only custom words (3+)
+          </label>
+        </details>
+      )}
+      {!host && (
+        <small>
+          {s.only ? "Custom words" : s.topics.join(", ") || "All words"}
+        </small>
+      )}
+      {host ? (
+        <button
+          disabled={!can}
+          className="yellow big"
+          onClick={() => act("start")}
+        >
+          <Play />
+          {can ? "Start game" : "Waiting for a friend"}
+        </button>
+      ) : (
+        <p>Waiting for the host to start…</p>
+      )}
+    </section>
+  );
+}
+function Game({
+  v,
+  copy,
+  gallery,
+}: {
+  v: View;
+  copy: () => void;
+  gallery: Art[];
+}) {
+  const [now, time] = useState(Date.now()),
+    [index, I] = useState(-1);
+  useEffect(() => {
+    const id = setInterval(() => time(Date.now()), 200);
+    return () => clearInterval(id);
+  }, []);
+  const left = Math.max(0, Math.ceil((v.deadline - now - offset) / 1000));
+  const artist = v.drawer === v.me,
+    drawer = v.players.find((p) => p.id === v.drawer);
+  const players = [...v.players].sort(rank);
+  const leader = players[0]?.score > 0 ? players[0].id : "";
+  const prev = useRef({ id: "", order: [] as string[] });
+  const hat = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    if (
+      leader &&
+      prev.current.id !== leader &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      const y = Math.max(0, prev.current.order.indexOf(leader)) * 54;
+      hat.current?.animate(
+        [
+          { transform: "translate(0," + y + "px) rotate(-25deg) scale(.6)" },
+          { transform: "translate(24px,-15px) rotate(18deg)" },
+          { transform: "rotate(-10deg)" },
+        ],
+        { duration: 580, easing: "ease-out" },
+      );
+    }
+    prev.current = { id: leader, order: players.map((p) => p.id) };
+  }, [leader, v.players]);
+  const scores = (
+    <section className="paper scores">
+      <h3>
+        {v.phase === "lobby"
+          ? "Players " + v.players.length + "/" + v.settings.max
+          : "Leaderboard"}
+      </h3>
+      {players.map((p, i) => (
+        <div
+          className={"row player" + (v.me === p.id ? " mine" : "")}
+          key={p.id}
+        >
+          <small>{i + 1}</small>
+          <span className="portrait">
+            <Buddy look={p.look} />
+            {p.id === leader && (
+              <svg
+                className="hat"
+                ref={hat}
+                role="img"
+                aria-label="Score leader"
+                viewBox="0 0 50 34"
+                stroke="#292040"
+                strokeWidth="3"
+                fill="#ffd448"
+              >
+                <path d="M11 26L8 6Q25 0 42 6L39 26Z" />
+                <path fill="#ff796d" d="M11 18H39V26H11Z" />
+                <rect x="2" y="24" width="46" height="7" rx="3" />
+              </svg>
+            )}
+          </span>
+          <div className="info">
+            <b>{p.name}</b>
+            <small>
+              {p.away
+                ? "Offline · " +
+                  Math.max(
+                    0,
+                    Math.ceil((p.away + 30000 - now - offset) / 1000),
+                  ) +
+                  "s"
+                : v.phase === "lobby"
+                  ? p.id === v.host
+                    ? "Host"
+                    : "Ready"
+                  : p.score + " pts"}
+            </small>
+          </div>
+          {p.id === v.creator && <Gear aria-label="Room creator" />}
+          {v.phase === "lobby" ? (
+            p.id === v.host ? null : (
+              v.me === v.host && (
+                <button
+                  className="plain"
+                  title="Remove player"
+                  onClick={() => {
+                    if (confirm("Remove " + p.name + "?")) act("kick", p.id);
+                  }}
+                >
+                  <X />
+                </button>
+              )
+            )
+          ) : v.phase === "summary" && v.hits[p.id] ? (
+            <small>+{v.hits[p.id]}</small>
+          ) : v.drawer === p.id ? (
+            <Pencil />
+          ) : v.hits[p.id] ? (
+            <Check />
+          ) : null}
+        </div>
+      ))}
+    </section>
+  );
+  if (v.phase === "end")
+    return (
+      <main className="results paper">
+        <h2>Game over!</h2>
+        <div className="podium">
+          {players.slice(0, 3).map((p, i) => (
+            <div key={p.id}>
+              <Buddy look={p.look} />
+              <b>{p.name}</b>
+              <strong>
+                #{i + 1} · {p.score}
+              </strong>
+            </div>
+          ))}
+        </div>
+        {gallery.some((a) => a.ops.length > 0) && (
+          <button
+            className="invite"
+            onClick={() => highlights(gallery, players[0].name)}
+          >
+            <Images />
+            Save highlight sheet
+          </button>
+        )}
+        <div className="row">
+          {!!gallery.length && (
+            <button onClick={() => I(0)}>
+              <Images />
+              Gallery ({gallery.length})
+            </button>
+          )}
+          {v.host === v.me && (
+            <button
+              className="yellow"
+              onClick={() => {
+                I(-1);
+                act("reset");
+              }}
+            >
+              Play again
+            </button>
+          )}
+        </div>
+        {scores}
+        {gallery[index] && (
+          <Modal close={() => I(-1)}>
+            <h2>{gallery[index].word}</h2>
+            <p>
+              by {gallery[index].artist} · 👍 {gallery[index].up} 👎{" "}
+              {gallery[index].down}
+            </p>
+            <Replay ops={gallery[index].ops} name={gallery[index].word} />
+            <div className="row cycle">
+              <button disabled={!index} onClick={() => I(index - 1)}>
+                <ChevronLeft />
+              </button>
+              {index + 1} / {gallery.length}
+              <button
+                disabled={index === gallery.length - 1}
+                onClick={() => I(index + 1)}
+              >
+                <ChevronRight />
+              </button>
+            </div>
+          </Modal>
+        )}
+      </main>
+    );
+  return (
+    <main className="game">
+      {scores}
+      {v.phase === "lobby" ? (
+        <Lobby v={v} copy={copy} />
+      ) : (
+        <section className="paper stage">
+          <div className="row status">
+            <span>
+              Round {v.round || 1}/{v.settings.rounds}
+            </span>
+            <strong>
+              {v.phase === "draw" ? (artist ? v.word : v.mask) : ""}
+            </strong>
+            <span className={left <= 10 ? "red" : ""}>
+              <Clock3 />
+              {left}s
+            </span>
+          </div>
+          {v.phase === "starting" ? (
+            <h1>{left || "Go!"}</h1>
+          ) : v.phase === "pick" ? (
+            <div className="center">
+              <Buddy look={drawer?.look || [0, 0, 0]} />
+              <h2>
+                {artist ? "Choose a word" : drawer?.name + " is choosing…"}
+              </h2>
+              {v.choices.map((word, i) => (
+                <button key={i} className="big" onClick={() => act("pick", i)}>
+                  {word}
+                </button>
+              ))}
+            </div>
+          ) : v.phase === "draw" ? (
+            <>
+              <small>
+                {artist
+                  ? "Your turn to draw"
+                  : (drawer?.name || "Artist") +
+                    " is drawing · " +
+                    v.mask.replace(/[^_a-z]/g, "").length +
+                    " letters"}
+              </small>
+              <Board
+                key={v.turn}
+                ink={ink}
+                send={artist ? (op) => act("ink", op) : undefined}
+              />
+            </>
+          ) : (
+            <div className="center">
+              <h2>It was {v.word}!</h2>
+              <Replay ops={ink.ops} name={v.word} />
+              <div className="row votes">
+                {[1, -1].map((n) => (
+                  <button
+                    key={n}
+                    disabled={artist}
+                    className={v.vote === n ? "yellow" : ""}
+                    onClick={() => act("vote", n)}
+                  >
+                    {n === 1 ? <ThumbsUp /> : <ThumbsDown />}
+                    {n === 1 ? v.up : v.down}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+      <ChatBox v={v} />
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
