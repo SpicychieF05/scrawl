@@ -79,7 +79,23 @@ export function action(
   if (p.id !== r.host) return;
   if (kind === "reset" && r.phase === "end") r.reset();
   if (r.phase !== "lobby") return;
-  if (kind === "settings") r.configure(value as Settings);
+  // Apply clicks in arrival order even when the host still sees an older view.
+  if (kind === "increase" || kind === "decrease") {
+    if (
+      value !== "rounds" &&
+      value !== "time" &&
+      value !== "choiceTime" &&
+      value !== "max"
+    )
+      return;
+    const step = value === "time" ? 10 : value === "choiceTime" ? 5 : 1;
+    r.configure({
+      ...r.settings,
+      [value]: r.settings[value] + (kind === "increase" ? step : -step),
+    });
+  }
+  if (kind === "settings" && value && typeof value === "object")
+    r.configure({ ...r.settings, ...(value as Partial<Settings>) });
   if (
     kind === "kick" &&
     typeof value === "string" &&

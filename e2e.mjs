@@ -126,6 +126,12 @@ try {
   await a.locator(".option").first().locator("button").first().click();
   await a.locator(".option").nth(2).locator("button").last().click();
   await b.getByText("20s", { exact: true }).waitFor();
+  await b
+    .locator(".option")
+    .first()
+    .locator("strong")
+    .filter({ hasText: /^1$/ })
+    .waitFor();
   await a.locator("summary").click();
   await a.getByText("Fruits", { exact: true }).click();
   await b.getByText("Fruits", { exact: true }).waitFor();

@@ -687,11 +687,9 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
   const host = v.host === v.me,
     s = v.settings,
     can = v.players.filter((p) => !p.away).length >= 2;
-  const custom = useRef<HTMLTextAreaElement>(null);
+
   const change = (patch: Partial<Settings>) =>
     act("settings", {
-      ...s,
-      custom: custom.current?.value ?? s.custom,
       ...patch,
     });
   return (
@@ -703,18 +701,18 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
       </button>
       {(
         [
-          ["rounds", "Rounds", 1, 10, 1],
-          ["time", "Draw time", 30, 180, 10],
-          ["choiceTime", "Choose word", 5, 60, 5],
-          ["max", "Seats", Math.max(2, v.players.length), 10, 1],
+          ["rounds", "Rounds", 1, 10],
+          ["time", "Draw time", 30, 180],
+          ["choiceTime", "Choose word", 5, 60],
+          ["max", "Seats", Math.max(2, v.players.length), 10],
         ] as const
-      ).map(([k, label, min, max, step]) => (
+      ).map(([k, label, min, max]) => (
         <div key={k} className="row option">
           {label}
           <div className="row">
             <button
               disabled={!host || s[k] <= min}
-              onClick={() => change({ [k]: s[k] - step })}
+              onClick={() => act("decrease", k)}
             >
               −
             </button>
@@ -724,7 +722,7 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
             </strong>
             <button
               disabled={!host || s[k] >= max}
-              onClick={() => change({ [k]: s[k] + step })}
+              onClick={() => act("increase", k)}
             >
               +
             </button>
@@ -774,7 +772,6 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
             Your own words mix in too.
           </small>
           <textarea
-            ref={custom}
             placeholder="Separate words with commas"
             defaultValue={s.custom}
             maxLength={4000}
