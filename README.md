@@ -1,6 +1,6 @@
 # Scrawl
 
-A browser drawing party for 2–10 friends. React and Canvas handle the interface. A single Node process serves the built app and runs the Socket.IO game server.
+A browser drawing party for 2–10 friends. React and Canvas handle the interface. The Cloudflare build serves the UI and rooms together. The Node build uses Socket.IO.
 
 ## Start
 
@@ -36,7 +36,15 @@ Pen P, brush B, pencil N, paintball A, eraser E (drag to rub out pixels, hold fo
 - `npm run build` checks strict TypeScript and creates dist.
 - `npm run e2e` needs a running default local server, a fresh production build and installed Chrome. It opens three independent Playwright contexts. Set SHOTS to an existing directory to capture screenshots.
 
-## Hosting and limits
+## Cloudflare Workers
+
+Run `npm run cf:dev` to build and serve Scrawl locally with Wrangler. Use its printed URL. Rebuild after client changes. To run the Chrome game test from a second PowerShell window, set `$env:BASE_URL="http://127.0.0.1:8787"` (adjust to match Wrangler) and run `npm run e2e`.
+
+The Cloudflare build uses native WebSockets at /api/room/ and serves dist-cloudflare with SPA fallback for invite and support URLs. Each room uses a SQLite-backed Durable Object. Alarms drive timers, hints, reconnect grace and cleanup. The object stores game state, chat and strokes for hibernation and clears room data when empty or after an hour of inactivity. Monitor Workers and Durable Objects quotas, especially writes during drawing.
+
+Run `npm run cf:build` and `npx wrangler deploy --dry-run` for a local packaging check. For a public release, sign in with `npx wrangler login`, confirm the account with `npx wrangler whoami`, and run `npm run cf:deploy`. The first deployment provisions the ROOMS binding through wrangler.jsonc. Share the resulting workers.dev URL. Keep credentials outside the project.
+
+## Node hosting and limits
 
 The server binds to loopback by default. Local invite links only work on this computer. For remote friends deploy the entire project to one persistent Node service that supports WebSockets. Set HOST to 0.0.0.0 and use the service's PORT. Build with npm ci and npm run build, start with npm start. Use a secure HTTPS address for all players. Static-only hosting cannot run the server.
 
@@ -50,3 +58,5 @@ Designed for trusted groups. Treat invitation links as private. The host can rem
 Open /support or follow the chai button on the home screen. The UPI QR is generated in your browser. Name and message are optional and encoded in the transaction note. They are not stored by the game. Payment apps can modify or drop notes. The 60-second timer hides the QR and link in Scrawl. It cannot revoke a saved QR or a transfer opened in an external app. The thank-you is user-triggered and does not verify payment.
 
 Run node support-test.mjs against npm start to test the form, QR decoding and expiry in Chrome without sending money.
+
+After the first full multiplayer match, a one-time chai invitation appears on the results screen. Its Close button and Escape unlock after five seconds. The support page opens in a separate tab. The prompt flag is stored in the browser under scrawl.firstGamePrompt. Solo practice, leaving early, joining a finished room and last-player wins do not trigger it.

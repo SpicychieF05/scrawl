@@ -1392,3 +1392,58 @@ button.reactButton:has(svg:only-child) {
     min-width: 32px;
   }
 }
+
+.roomShare {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 3px 2px 12px;
+  border-radius: 13px;
+  border: 2.5px solid var(--line);
+  background: var(--paper);
+  box-shadow: 0 3px var(--line);
+}
+.roomShare strong {
+  font-weight: 950;
+  letter-spacing: 0.025em;
+  margin-right: 5px;
+  user-select: all;
+}
+header .roomShare button:has(svg:only-child) {
+  border: none;
+  border-radius: 9px;
+  box-shadow: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+header .roomShare button svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+}
+@media (max-width: 400px) {
+  .roomShare {
+    padding-left: 7px;
+    font-size: 14px;
+  }
+  .roomShare strong {
+    margin-right: 0;
+  }
+  header .roomShare button:has(svg:only-child) {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (max-width: 350px) {
+  header:has(.roomShare) > .row {
+    gap: 3px;
+  }
+  header:has(.roomShare) {
+    padding-inline: 4px;
+    gap: 2px;
+  }
+  header:has(.roomShare) > .row:first-child > button svg {
+    display: none;
+  }
+}

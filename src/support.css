@@ -458,3 +458,144 @@
     bottom: 0;
   }
 }
+
+.app .chaiLink.resultsDock {
+  position: fixed;
+  right: 20px;
+  bottom: max(17px, env(safe-area-inset-bottom));
+  margin: 0;
+  z-index: 3;
+}
+.results {
+  margin-bottom: 92px;
+}
+body:has(.firstGame[open]) {
+  overflow: hidden;
+}
+dialog.firstGame {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+  border-radius: 0;
+}
+.firstGame[open] {
+  display: grid;
+  place-items: center;
+}
+.firstGame::backdrop {
+  background: #21173380;
+  backdrop-filter: none;
+  transition: background 0.55s;
+}
+.firstGame.folding::backdrop {
+  background: transparent;
+}
+.firstCard {
+  position: relative;
+  width: min(448px, 92vw);
+  max-height: calc(100dvh - 86px);
+  overflow: auto;
+  padding: 50px 29px 23px;
+  text-align: center;
+}
+.firstGame > .firstCard {
+  animation: arrive 0.22s ease-out;
+}
+.firstCard .teaArt {
+  width: 84%;
+  margin-bottom: 10px;
+}
+.firstCard h2 {
+  font-size: clamp(27px, 5vw, 34px);
+  letter-spacing: -0.02em;
+}
+.firstCard p {
+  font-size: 16px;
+  line-height: 1.48;
+  font-weight: 700;
+  margin: 13px 0 20px;
+}
+.firstCard small {
+  display: block;
+  margin-top: 16px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.firstCard .dismissGame {
+  position: absolute;
+  right: 14px;
+  top: 12px;
+  padding: 6px 10px;
+  font-size: 14px;
+  gap: 5px;
+  border-width: 2px;
+  box-shadow: 0 2px var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.firstCard .dismissGame:disabled {
+  background: var(--soft);
+  border-color: var(--edge);
+  box-shadow: none;
+  opacity: 1;
+  cursor: wait;
+}
+.dismissGame svg {
+  width: 16px;
+  height: 16px;
+}
+.genieLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.genieLayer * {
+  animation: none !important;
+  transition: none !important;
+}
+.genieLayer .firstCard {
+  overflow: hidden;
+  box-shadow: none;
+}
+@media (max-width: 500px) {
+  .firstCard {
+    padding: 52px 18px 20px;
+  }
+  .firstCard .payApp {
+    font-size: 16px;
+  }
+  .app .chaiLink.resultsDock {
+    right: 14px;
+  }
+}
+@media (max-height: 550px) {
+  .firstCard .teaArt {
+    display: none;
+  }
+  .firstCard {
+    max-height: 94dvh;
+  }
+}
+
+.firstCard h2:focus {
+  outline: none;
+}
+
+.support > .genieLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+}
+.support .genieLayer .chaiPage {
+  margin: 0;
+}

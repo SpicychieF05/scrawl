@@ -24,9 +24,36 @@ try {
     await page.goto(base);
     await shot("chaiHome");
     await page.locator(".chaiLink").click();
-    await page.locator(".treats").waitFor();
+    await page
+      .locator(".support > main .treats")
+      .waitFor({ state: "attached" });
+    await page.locator(".support > .genieLayer").waitFor({ state: "attached" });
+    if (process.env.SHOTS) {
+      await page.evaluate(() => {
+        for (const a of document
+          .querySelector(".support > .genieLayer")
+          ?.getAnimations({ subtree: true }) || []) {
+          a.pause();
+          a.currentTime = 440;
+        }
+      });
+      await page.screenshot({
+        path: process.env.SHOTS + "/opening" + width + ".png",
+      });
+      await page.evaluate(() =>
+        document
+          .querySelector(".support > .genieLayer")
+          ?.getAnimations({ subtree: true })
+          .forEach((a) => a.play()),
+      );
+    }
+    await page.locator(".support > .genieLayer").waitFor({ state: "detached" });
+    assert.equal(page.url(), base + "/support");
+    assert.equal(await page.locator("dialog").count(), 0);
     await page.reload();
-    await page.locator(".treats").waitFor();
+    await page
+      .locator(".support > main .treats")
+      .waitFor({ state: "attached" });
     assert.equal(
       await page.locator(".signature").getAttribute("href"),
       "https://cm.runs-on.dev/",

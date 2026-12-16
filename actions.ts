@@ -1,0 +1,97 @@
+import { Room, customWords, type Peer } from "./game.ts";
+import {
+  expressions,
+  type Player,
+  type Expression,
+  type Op,
+  type Settings,
+} from "./src/shared.ts";
+export function validProfile({
+  key,
+  name,
+  look,
+}: {
+  key: unknown;
+  name: unknown;
+  look: unknown;
+}) {
+  return !(
+    typeof key !== "string" ||
+    !/^[a-f0-9]{32}$/.test(key) ||
+    typeof name !== "string" ||
+    !Array.isArray(look) ||
+    ![3, 4].includes(look.length) ||
+    !look.every((n, i) => Number.isInteger(n) && n >= 0 && n < [8, 5, 5, 3][i])
+  );
+}
+export function action(
+  r: Room,
+  p: Player,
+  s: Peer,
+  messages: number[],
+  kind: string,
+  value: unknown,
+  turn: number,
+) {
+  const notice = (msg: string) => s.emit("notice", msg);
+  const now = Date.now();
+  r.tick(now);
+  if (turn !== r.turn) return;
+  r.touched = now;
+  if (kind === "leave") {
+    r.remove(p.id);
+
+    s.emit("removed", "");
+    return;
+  }
+  if (kind === "expression" && expressions.includes(value as Expression)) {
+    if (p.reaction && p.reaction.until > now + 3000) return;
+    p.reaction = { name: value as Expression, until: now + 3500 };
+    r.sync();
+    return;
+  }
+  if (kind === "chat" && typeof value === "string") {
+    while (messages.length && now - messages[0] >= 3000) messages.shift();
+    if (messages.length >= 5) return notice("Slow down for a second");
+    messages.push(now);
+    r.guess(p, value);
+  }
+  if (
+    kind === "vote" &&
+    r.phase === "summary" &&
+    p.id !== r.drawer &&
+    typeof value === "number" &&
+    [1, -1].includes(value)
+  ) {
+    r.votes[p.id] = value;
+    r.sync();
+  }
+  if (p.id === r.drawer) {
+    if (
+      kind === "pick" &&
+      r.phase === "pick" &&
+      typeof value === "number" &&
+      [0, 1, 2].includes(value)
+    )
+      r.choose(value);
+    if (kind === "ink" && r.phase === "draw") r.ink(value as Op);
+  }
+  if (p.id !== r.host) return;
+  if (kind === "reset" && r.phase === "end") r.reset();
+  if (r.phase !== "lobby") return;
+  if (kind === "settings") r.configure(value as Settings);
+  if (
+    kind === "kick" &&
+    typeof value === "string" &&
+    value !== p.id &&
+    r.players.some((x) => x.id === value)
+  ) {
+    r.sockets.get(value)?.emit("removed", "The host removed you.");
+    r.remove(value);
+  }
+  if (kind === "start" && r.online.length >= 2) {
+    if (r.settings.only && customWords(r.settings.custom).length < 3)
+      return notice("Add at least three different words");
+    r.set("starting", 3000);
+  }
+}

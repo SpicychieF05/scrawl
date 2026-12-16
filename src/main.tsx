@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { CloudSocket } from "./cloud-socket";
 import { io } from "socket.io-client";
 import {
   Coffee,
@@ -42,6 +43,8 @@ import "@fontsource/lilita-one/latin-400.css";
 import "@fontsource-variable/nunito/index.css";
 import "./style.css";
 import "./support.css";
+import { fromChaiButton } from "./genie";
+import { FirstGame } from "./FirstGame";
 import {
   type Player,
   expressions,
@@ -55,7 +58,12 @@ import {
 import { Backdrop, Logo, Buddy, colors } from "./art";
 import { Ink, Board, Replay, highlights } from "./board";
 
-const socket = io({ autoConnect: false });
+const socket: Pick<CloudSocket, "on" | "emit" | "connected" | "disconnect"> & {
+  connect?: () => void;
+} =
+  import.meta.env.MODE === "cloudflare"
+    ? new CloudSocket()
+    : io({ autoConnect: false });
 const ink = new Ink();
 let current: View | null = null;
 let offset = 0;
@@ -129,6 +137,9 @@ function App() {
   const [busy, B] = useState(false),
     [practice] = useState(() => new Ink());
   const toast = useRef(0);
+  const [showThanks, setShowThanks] = useState(false);
+  const dock = useRef<HTMLAnchorElement>(null);
+  const participated = useRef(false);
   function notice(s: string) {
     N(s);
     clearTimeout(toast.current);
@@ -142,11 +153,13 @@ function App() {
     localStorage.nickname = name.trim();
     localStorage.look = JSON.stringify(look);
     B(true);
-    socket.connect();
+    socket.connect?.();
     socket.emit("join", { name, look, code: id, key: token });
   }
   function home(msg = "") {
     sessionStorage.removeItem("last");
+    participated.current = false;
+    setShowThanks(false);
     socket.disconnect();
     current = null;
     V(null);
@@ -204,6 +217,21 @@ function App() {
       else if (view.hits[view.me] && !current?.hits[view.me]) beep(900);
       if (view.phase === "lobby") G([]);
       if (!current) history.replaceState({}, "", "/room/" + view.code);
+      if (view.phase === "lobby" || view.phase === "starting")
+        participated.current = false;
+      if (view.phase === "draw" || view.phase === "pick")
+        participated.current = true;
+      if (view.phase === "end" && current?.phase !== "end") {
+        if (
+          participated.current &&
+          !view.lastStanding &&
+          view.players.some((p) => p.id === view.me) &&
+          !localStorage.getItem("scrawl.firstGamePrompt")
+        ) {
+          setShowThanks(true);
+        }
+        participated.current = false;
+      }
       current = view;
       offset = view.now - Date.now();
       V(view);
@@ -230,13 +258,14 @@ function App() {
     L(look.map((x, j) => (i === j ? n : x)));
   }
   const room = v?.code;
-  async function copy() {
-    const url = location.origin + "/room/" + room;
+  async function copy(codeOnly = false) {
+    if (!room) return;
+    const url = codeOnly ? room : location.origin + "/room/" + room;
     try {
       await navigator.clipboard.writeText(url);
-      notice("Invite link copied!");
+      notice(codeOnly ? "Room code copied!" : "Invite link copied!");
     } catch {
-      prompt("Copy this invite link", url);
+      prompt(codeOnly ? "Copy this room code" : "Copy this invite link", url);
     }
   }
   return (
@@ -256,11 +285,23 @@ function App() {
             </button>
           )}
           {v && (
-            <button onClick={copy} title="Copy invite link">
-              <Link2 />
-              {room}
-              <Copy size={16} />
-            </button>
+            <div className="roomShare" role="group" aria-label="Room sharing">
+              <strong>{room}</strong>
+              <button
+                title="Copy invite link"
+                aria-label="Copy invite link"
+                onClick={() => copy()}
+              >
+                <Link2 />
+              </button>
+              <button
+                title="Copy room code"
+                aria-label="Copy room code"
+                onClick={() => copy(true)}
+              >
+                <Copy />
+              </button>
+            </div>
           )}
         </div>
         {(v || solo) && <Logo />}
@@ -372,11 +413,21 @@ function App() {
           </button>
         </main>
       )}
-      {!v && !solo && !join && (
-        <a className="chaiLink" href="/support">
+      {((!v && !solo && !join) || v?.phase === "end" || showThanks) && (
+        <a
+          ref={dock}
+          className={"chaiLink" + (v ? " resultsDock" : "")}
+          href="/support"
+          onClick={fromChaiButton}
+          target={v ? "_blank" : undefined}
+          rel="noopener noreferrer"
+        >
           <Coffee />
           Ek chai toh pila de, bhai!
         </a>
+      )}
+      {showThanks && (
+        <FirstGame dock={dock} done={() => setShowThanks(false)} />
       )}
       {solo && (
         <main className="solo paper">
@@ -388,7 +439,7 @@ function App() {
         <Game
           key={v.phase === "end" ? "end" : "game"}
           v={v}
-          copy={copy}
+          copy={() => copy()}
           gallery={gallery}
         />
       )}
@@ -647,7 +698,7 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
     <section className="paper lobby">
       <h2>Game lobby</h2>
       <button className="invite" onClick={copy}>
-        <Copy />
+        <Link2 />
         Copy invite link
       </button>
       {(

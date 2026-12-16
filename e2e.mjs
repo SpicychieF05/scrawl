@@ -105,6 +105,23 @@ try {
     users.push(p);
   }
   const [a, b, c] = users;
+  for (const page of [a, c]) {
+    const box = page.locator(".roomShare");
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: async (value) => (window.copied = value) },
+      }),
+    );
+    await box.getByLabel("Copy invite link").click();
+    assert.equal(await page.evaluate(() => window.copied), page.url());
+    await box.getByLabel("Copy room code").click();
+    assert.equal(
+      await page.evaluate(() => window.copied),
+      page.url().split("/").pop(),
+    );
+  }
+  console.log("Link and code verified");
   await a.locator(".option").first().locator("button").first().click();
   await a.locator(".option").first().locator("button").first().click();
   await a.locator(".option").nth(2).locator("button").last().click();
@@ -264,6 +281,29 @@ try {
     console.log("Passed turn", word);
   }
   await a.getByText("Game over!").waitFor();
+
+  await Promise.all(
+    users.map(async (p) => {
+      const close = p.locator(".firstGame>.firstCard .dismissGame");
+      await close.waitFor();
+      assert(await close.isDisabled());
+      await p.keyboard.press("Escape");
+      assert(await close.isVisible());
+      assert.equal(
+        await p.locator(".firstGame .payApp").getAttribute("href"),
+        "/support",
+      );
+      if (p !== b) await snap(p, p === c ? "firstMobile" : "firstDesktop");
+      await p.waitForTimeout(2500);
+      assert(await close.isDisabled());
+      await close.click();
+      await p.locator(".firstGame").waitFor({ state: "detached" });
+      assert(await p.locator(".resultsDock").isVisible());
+    }),
+  );
+  await b.reload();
+  await b.getByText("Game over!").waitFor();
+  assert.equal(await b.locator(".firstGame").count(), 0);
   const ready = a.waitForEvent("download");
   await a.getByText("Save highlight sheet").click();
   const png = await ready;

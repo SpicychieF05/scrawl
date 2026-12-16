@@ -9,5 +9,6 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "noEmit": true
-  }
+  },
+  "exclude": ["cloudflare", "node_modules", "dist-cloudflare"]
 }

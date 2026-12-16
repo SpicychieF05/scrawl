@@ -1,5 +1,8 @@
 import { randomInt, randomUUID } from "node:crypto";
-import type { Socket } from "socket.io";
+export interface Peer {
+  emit(event: string, ...args: unknown[]): void;
+  disconnect(): void;
+}
 import {
   initial,
   palette,
@@ -53,7 +56,7 @@ export const customWords = (s: string) => [
 export class Room {
   players: Player[] = [];
   finalScores: Player[] | null = null;
-  sockets = new Map<string, Socket>();
+  sockets = new Map<string, Peer>();
   keys = new Map<string, string>();
   code: string;
   settings = { ...initial };
@@ -74,7 +77,7 @@ export class Room {
   votes: Record<string, number> = {};
   chat: Chat[] = [];
   ops: Op[] = [];
-  gallery: Art[] = [];
+  gallery: (Art & { turn: number })[] = [];
   reveals: number[] = [];
   mask = "";
   lone = 0;
@@ -97,7 +100,7 @@ export class Room {
   get duration() {
     return this.settings.time * 1000;
   }
-  join(socket: Socket, key: string, name: string, look: number[]) {
+  join(socket: Peer, key: string, name: string, look: number[]) {
     let p = this.players.find((p) => this.keys.get(key) === p.id);
     if (!p) {
       if (this.settings.lock && this.active) return "This game is locked.";
@@ -366,6 +369,7 @@ export class Room {
   archive() {
     if (this.word)
       this.gallery.push({
+        turn: this.turn,
         word: this.word,
         artist: this.artist,
         ops: this.ops,
