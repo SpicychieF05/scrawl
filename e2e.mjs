@@ -10,6 +10,19 @@ const snap = async (p, name) => {
   }
 };
 try {
+  for (const [width, height] of [
+    [1536, 730],
+    [375, 812],
+  ]) {
+    const solo = await browser.newPage({ viewport: { width, height } });
+    await solo.goto(process.env.BASE_URL || "http://127.0.0.1:4173");
+    await solo.getByText("Solo studio", { exact: true }).click();
+    await snap(solo, width === 375 ? "phoneSolo" : "desktopSolo");
+    const box = await solo.locator("canvas").boundingBox();
+    console.log("Solo dimensions", box);
+    assert(box.width > width * 0.55 && box.height > height * 0.44);
+    await solo.close();
+  }
   const users = [];
   for (const name of ["Mallik", "Tanvi", "Jack"]) {
     const p = await browser.newPage(
@@ -58,6 +71,22 @@ try {
   await snap(a, "lobby");
   await a.getByText("Start game").click();
   const guess = async (p, text) => {
+    if (p === c && (await p.locator(".chatFab").isVisible())) {
+      await p.locator(".chatFab").tap();
+      await p.waitForTimeout(350);
+      assert(
+        await p
+          .locator(".chat input")
+          .evaluate((el) => el === document.activeElement),
+      );
+      await snap(p, "openChat");
+      await p.setViewportSize({ width: 375, height: 432 });
+      await p.waitForTimeout(300);
+      const area = await p.locator("canvas").boundingBox();
+      const input = await p.locator(".chat input").boundingBox();
+      assert(area.y + area.height < input.y && input.y + input.height <= 432);
+      await p.setViewportSize({ width: 375, height: 812 });
+    }
     const i = p.locator(".chat input");
     await i.fill(text);
     await i.press("Enter");
@@ -79,6 +108,7 @@ try {
       ),
     );
     if (artist === a) {
+      await artist.locator("input[type=color]").fill("#aa37cf");
       for (const [i, key] of [..."pbna"].entries()) {
         await artist.keyboard.press(key);
         const bounds = await canvas.boundingBox();
@@ -105,6 +135,8 @@ try {
       assert(before === (await pixels(first)), "restore line");
     }
     if (artist === c) {
+      await artist.locator(".artistChatSlot .chatFab").tap();
+      await artist.locator(".hideChat").tap();
       await artist.getByTitle("Paintball (A)").tap();
       await canvas.tap();
       await artist.waitForTimeout(250);
@@ -150,7 +182,9 @@ try {
     await first.locator(".feed .correct").waitFor();
     await first.locator(".hat").waitFor();
     await guess(first, "private note");
-    await artist.getByText("private note", { exact: false }).waitFor();
+    await artist
+      .getByText("private note", { exact: false })
+      .waitFor({ state: "attached" });
     assert.equal(
       await last.getByText("private note", { exact: false }).count(),
       0,

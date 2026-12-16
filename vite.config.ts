@@ -1,5 +1,15 @@
-export default {
-  server: {
-    proxy: { "/socket.io": { target: "http://127.0.0.1:4173", ws: true } },
-  },
-};
+import { defineConfig } from "vite";
+import { attachGame } from "./multiplayer.ts";
+export default defineConfig({
+  plugins: [
+    {
+      name: "scrawl-game",
+      configureServer(server) {
+        if (server.httpServer) attachGame(server.httpServer);
+      },
+      configurePreviewServer(server) {
+        attachGame(server.httpServer);
+      },
+    },
+  ],
+});

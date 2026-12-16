@@ -46,7 +46,8 @@ export type Op = {
     | "clear"
     | "undo"
     | "mirror";
-  color: number;
+  height?: number;
+  color: number | string;
   size: number;
   points: number[];
   start: boolean;
@@ -89,6 +90,7 @@ export type View = {
   code: string;
   players: Player[];
   me: string;
+  lastStanding: string;
   creator: string;
   host: string;
   phase: Phase;

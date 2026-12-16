@@ -1,8 +1,16 @@
+import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { io } from "socket.io-client";
 import {
   CircleHelp,
+  MessageCircle,
   Volume2,
   VolumeX,
   Sun,
@@ -470,75 +478,148 @@ function App() {
     </div>
   );
 }
-function ChatBox({ v }: { v: View }) {
+function ChatBox({ v, slot }: { v: View; slot: HTMLSpanElement | null }) {
+  const [open, setOpen] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const drawing = v.phase === "draw";
+  useLayoutEffect(() => {
+    if (open) field.current?.focus({ preventScroll: true });
+  }, [open]);
+  function closeChat() {
+    field.current?.blur();
+    setOpen(false);
+  }
+  useEffect(() => {
+    if (!drawing) closeChat();
+  }, [drawing]);
+  useEffect(() => {
+    if (!open) return;
+    const viewport = window.visualViewport;
+    const root = document.documentElement;
+    function fit() {
+      root.style.setProperty(
+        "--visible",
+        (viewport?.height ?? window.innerHeight) + "px",
+      );
+      root.style.setProperty("--top", (viewport?.offsetTop ?? 0) + "px");
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") closeChat();
+    }
+    fit();
+    viewport?.addEventListener("resize", fit);
+    viewport?.addEventListener("scroll", fit);
+    window.addEventListener("keydown", escape);
+    return () => {
+      viewport?.removeEventListener("resize", fit);
+      viewport?.removeEventListener("scroll", fit);
+      window.removeEventListener("keydown", escape);
+      root.style.removeProperty("--top");
+      root.style.removeProperty("--visible");
+    };
+  }, [open]);
+
   const [text, T] = useState(""),
     ref = useRef<HTMLDivElement>(null);
+  const trigger = (
+    <button
+      className="chatFab yellow"
+      aria-label="Open chat"
+      aria-expanded={open}
+      onClick={() => {
+        flushSync(() => setOpen(true));
+      }}
+    >
+      <MessageCircle />
+    </button>
+  );
   const privateMode =
     v.phase === "draw" && (v.me === v.drawer || !!v.hits[v.me]);
   useEffect(() => {
     if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
-  }, [v.chat]);
+  }, [v.chat, open]);
   useEffect(() => T(""), [privateMode, v.turn]);
   return (
-    <section className="paper chat">
-      <h3>{privateMode ? "Artist chat" : "Room chat"}</h3>
-      <div className="feed" aria-live="polite" ref={ref}>
-        {v.chat.map((m, i) => (
-          <div
-            className={
-              m.result === "close"
-                ? "closeGuess"
-                : (m.result ?? (m.private ? "whisper" : m.name ? "" : "system"))
-            }
-            key={i}
-          >
-            {m.name && <b>{m.name} </b>}
-            {m.text}
-            {m.result && (
-              <small>
-                {" "}
-                {m.result === "correct"
-                  ? "✓ Correct"
-                  : m.result === "close"
-                    ? "≈ So close!"
-                    : "✗"}
-              </small>
-            )}
-          </div>
-        ))}
-      </div>
-      {privateMode && (
-        <small>
-          {v.me !== v.drawer ? "You guessed it! " : ""}Only the artist and
-          correct guessers can see new messages.
-        </small>
-      )}
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (text.trim()) act("chat", text);
-          T("");
-        }}
+    <>
+      {drawing && (slot ? createPortal(trigger, slot) : trigger)}
+      <section
+        className={
+          "paper chat" +
+          (drawing ? " drawerChat" : "") +
+          (drawing && open ? " chatOpen" : "")
+        }
       >
-        <input
-          value={text}
-          maxLength={80}
-          onChange={(e) => T(e.target.value)}
-          disabled={!["draw", "lobby"].includes(v.phase)}
-          placeholder={
-            privateMode
-              ? "Private chat…"
-              : v.phase === "draw"
-                ? "Type a guess…"
-                : "Say hello…"
-          }
-        />
-        <button title="Send" className="yellow">
-          <Send />
-        </button>
-      </form>
-    </section>
+        {drawing && (
+          <button
+            className="hideChat"
+            aria-label="Close chat"
+            onClick={closeChat}
+          >
+            <X />
+          </button>
+        )}
+        <h3>{privateMode ? "Artist chat" : "Room chat"}</h3>
+        <div className="feed" aria-live="polite" ref={ref}>
+          {v.chat.map((m, i) => (
+            <div
+              className={
+                m.result === "close"
+                  ? "closeGuess"
+                  : (m.result ??
+                    (m.private ? "whisper" : m.name ? "" : "system"))
+              }
+              key={i}
+            >
+              {m.name && <b>{m.name} </b>}
+              {m.text}
+              {m.result && (
+                <small>
+                  {" "}
+                  {m.result === "correct"
+                    ? "✓ Correct"
+                    : m.result === "close"
+                      ? "≈ So close!"
+                      : "✗"}
+                </small>
+              )}
+            </div>
+          ))}
+        </div>
+        {privateMode && (
+          <small>
+            {v.me !== v.drawer ? "You guessed it! " : ""}Only the artist and
+            correct guessers can see new messages.
+          </small>
+        )}
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (text.trim()) act("chat", text);
+            T("");
+          }}
+        >
+          <input
+            ref={field}
+            enterKeyHint="send"
+            value={text}
+            maxLength={80}
+            onChange={(e) => T(e.target.value)}
+            disabled={!["draw", "lobby"].includes(v.phase)}
+            placeholder={
+              privateMode
+                ? "Private chat…"
+                : v.phase === "draw"
+                  ? "Type a guess…"
+                  : "Say hello…"
+            }
+          />
+          <button title="Send" className="yellow">
+            <Send />
+          </button>
+        </form>
+      </section>
+    </>
   );
 }
 function Lobby({ v, copy }: { v: View; copy: () => void }) {
@@ -686,7 +767,12 @@ function Game({
   const left = Math.max(0, Math.ceil((v.deadline - now - offset) / 1000));
   const artist = v.drawer === v.me,
     drawer = v.players.find((p) => p.id === v.drawer);
-  const players = [...v.players].sort(rank);
+  const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
+  const players = [...v.players].sort(
+    (a, b) =>
+      Number(b.id === v.lastStanding) - Number(a.id === v.lastStanding) ||
+      rank(a, b),
+  );
   const leader = players[0]?.score > 0 ? players[0].id : "";
   const prev = useRef({ id: "", order: [] as string[] });
   const hat = useRef<SVGSVGElement>(null);
@@ -786,7 +872,8 @@ function Game({
   if (v.phase === "end")
     return (
       <main className="results paper">
-        <h2>Game over!</h2>
+        <h2>{v.lastStanding ? players[0].name + " wins!" : "Game over!"}</h2>
+        {v.lastStanding && <span>Last player in the room</span>}
         <div className="podium">
           {players.slice(0, 3).map((p, i) => (
             <div key={p.id}>
@@ -852,7 +939,7 @@ function Game({
       </main>
     );
   return (
-    <main className="game">
+    <main className={v.phase === "draw" ? "game drawing" : "game"}>
       {scores}
       {v.phase === "lobby" ? (
         <Lobby v={v} copy={copy} />
@@ -897,6 +984,7 @@ function Game({
               <Board
                 key={v.turn}
                 ink={ink}
+                chatSlot={artist ? setSlot : undefined}
                 send={artist ? (op) => act("ink", op) : undefined}
               />
             </>
@@ -921,7 +1009,7 @@ function Game({
           )}
         </section>
       )}
-      <ChatBox v={v} />
+      <ChatBox v={v} slot={slot} />
     </main>
   );
 }

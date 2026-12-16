@@ -14,7 +14,7 @@ npm start
 
 Open http://127.0.0.1:4173. Use a separate browser profile or an incognito window to play a second seat on one computer. A second tab in the same profile takes over the existing seat. Choose Solo studio to draw without a room.
 
-For development keep the server running and run `npm run dev` in another terminal. Vite proxies Socket.IO to the local server. Restart npm start after editing server code.
+For local development, run `npm run dev` and open the URL printed by Vite. The multiplayer server shares that port. No separate process on 4173 is needed. Use the same URL in every browser. A server restart clears active rooms.
 
 ## Playing
 

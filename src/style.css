@@ -1027,3 +1027,245 @@ canvas {
     max-width: 205px;
   }
 }
+
+/* Give the playfield the leftover space after controls. */
+.solo {
+  width: min(1200px, 97vw);
+}
+.game.drawing {
+  width: min(1780px, 98vw);
+  grid-template-columns: minmax(200px, 1fr) minmax(500px, 3.5fr) minmax(
+      245px,
+      1.15fr
+    );
+}
+.solo > .board > canvas,
+.stage > .board > canvas {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  max-width: none !important;
+  width: 100%;
+  height: 0;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+.replay .board canvas {
+  object-fit: contain;
+}
+.toolbar {
+  flex: none;
+}
+.palette .picker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 7px;
+  border: 1px solid #28204045;
+  cursor: pointer;
+  background: conic-gradient(
+    #ff4666,
+    #ffda50,
+    #7cdf62,
+    #55d1ff,
+    #833df1,
+    #ff4666
+  );
+}
+.picker svg {
+  color: white;
+  filter: drop-shadow(0 1px 2px #241944);
+}
+.palette .picker input[type="color"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.picker:focus-within {
+  outline: 3px solid var(--pop);
+}
+.artistChatSlot,
+.chatFab,
+.hideChat {
+  display: none;
+}
+@media (max-width: 1040px) {
+  .game.drawing {
+    grid-template-columns: 1fr 1fr;
+    width: 96vw;
+  }
+  .game.drawing > .stage,
+  .solo {
+    height: calc(100dvh - 115px);
+    min-height: 520px !important;
+  }
+  .toolbar .palette {
+    grid-template-columns: repeat(11, 1fr);
+  }
+  .palette .picker {
+    grid-column: span 2;
+    aspect-ratio: auto;
+    height: 100%;
+  }
+}
+@media (max-width: 660px) {
+  .solo,
+  .game.drawing > .stage {
+    height: calc(100dvh - 88px - env(safe-area-inset-bottom));
+    min-height: 500px !important;
+  }
+  .solo {
+    margin-bottom: 12px;
+    gap: 9px;
+  }
+  .solo h2 {
+    font-size: 27px;
+  }
+  .toolbar {
+    padding-bottom: 4px;
+  }
+  .game.drawing {
+    margin-top: 0;
+    display: flex;
+  }
+  .game.drawing:has(.toolbar) .toolbar > .row {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .chatFab,
+  .hideChat {
+    display: flex;
+  }
+  .chatFab {
+    position: fixed;
+    right: 16px;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    z-index: 3;
+    border-radius: 50%;
+    width: 52px;
+    height: 52px;
+  }
+  .chatFab svg {
+    width: 26px;
+    height: 26px;
+  }
+  .artistChatSlot {
+    display: flex;
+  }
+  .artistChatSlot .chatFab {
+    position: static;
+    width: 100%;
+    height: 39px;
+    border-radius: 9px;
+  }
+  .drawing:has(.chatOpen) .chatFab {
+    display: none;
+  }
+  .drawing > .drawerChat {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 6;
+    visibility: hidden;
+    transform: translateY(105%);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -6px 18px #342c4e17;
+  }
+  body:has(.chatOpen) {
+    overflow: hidden;
+  }
+  .game.drawing:has(.chatOpen) {
+    position: fixed;
+    top: var(--top, 0);
+    left: 0;
+    width: 100%;
+    height: var(--visible, 100dvh);
+    min-height: 0;
+    gap: 5px;
+    z-index: 4;
+    background: var(--bg);
+    padding-top: 3px;
+  }
+  .drawing:has(.chatOpen) .scores,
+  .drawing:has(.chatOpen) .toolbar,
+  .drawing:has(.chatOpen) .stage > small {
+    display: none;
+  }
+  .game.drawing:has(.chatOpen) > .stage {
+    flex: 1;
+    height: auto;
+    min-height: 0 !important;
+    padding: 6px 9px;
+    box-shadow: none;
+  }
+  .game.drawing > .drawerChat.chatOpen {
+    visibility: visible;
+    position: relative;
+    animation: raiseChat 0.25s ease-out;
+    transform: translateY(0);
+    height: min(42%, 320px);
+    min-height: 0;
+    flex: none;
+    overflow: hidden;
+    padding: 9px 10px max(9px, env(safe-area-inset-bottom));
+    gap: 5px;
+  }
+  .chatOpen .hideChat {
+    position: absolute;
+    right: 9px;
+    bottom: max(9px, env(safe-area-inset-bottom));
+    box-shadow: none;
+  }
+  .chatOpen form.row {
+    order: 2;
+    margin-right: 50px;
+    gap: 6px;
+  }
+  .chatOpen .feed {
+    min-height: 0;
+  }
+  .chatOpen small {
+    font-size: 12px;
+  }
+}
+@media (max-height: 620px) and (min-width: 661px) and (max-width: 1040px) {
+  .stage > .board:has(.toolbar) canvas,
+  .solo > .board canvas {
+    height: 100%;
+    width: 55%;
+    flex: auto;
+  }
+  .toolbar .palette {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+.toolbar {
+  position: relative;
+}
+.toolbar small {
+  line-height: 1.1;
+  position: absolute;
+  bottom: calc(100% + 12px);
+  pointer-events: none;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 5px;
+}
+
+@keyframes raiseChat {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}

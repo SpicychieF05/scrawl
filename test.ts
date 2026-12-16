@@ -135,3 +135,44 @@ test("selection deadline and restricted topic pools", () => {
   r.tick(r.deadline);
   assert.equal(r.phase, "draw");
 });
+
+test("last remaining player wins on leave or grace expiry", () => {
+  for (const disconnected of [false, true]) {
+    const {
+      r,
+      players: [a, b, c],
+      views,
+    } = fixture();
+    r.next();
+    a.score = 500;
+    r.remove(b.id);
+    if (disconnected) {
+      a.away = Date.now();
+      r.sockets.delete(a.id);
+      r.tick(a.away + 1000);
+      assert.equal(r.lastStanding, "");
+      r.tick(a.away + 30001);
+    } else r.remove(a.id);
+    assert.equal(r.phase, "end");
+    assert.equal(views[2].lastStanding, c.id);
+    r.reset();
+    assert.equal(r.lastStanding, "");
+  }
+});
+test("validates custom hex and canvas bounds", () => {
+  const { r } = fixture();
+  const op = {
+    tool: "pen" as const,
+    color: "#32a5B9",
+    size: 1,
+    height: 1000,
+    points: [600, 999],
+    t: 0,
+    start: true,
+  };
+  r.ink(op);
+  r.ink({ ...op, color: "invalid" });
+  r.ink({ ...op, points: [0, 1000] });
+  assert.equal(r.ops.length, 1);
+  assert.equal(r.ops[0].color, op.color);
+});

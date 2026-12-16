@@ -56,6 +56,7 @@ export class Room {
   keys = new Map<string, string>();
   code: string;
   settings = { ...initial };
+  lastStanding = "";
   creator = "";
   host = "";
   phase: Phase = "lobby";
@@ -140,6 +141,7 @@ export class Room {
         code: this.code,
         players: this.players,
         me,
+        lastStanding: this.lastStanding,
         creator: this.creator,
         host: this.host,
         phase: this.phase,
@@ -217,6 +219,7 @@ export class Room {
     this.sync();
   }
   reset() {
+    this.lastStanding = "";
     for (const p of this.players) {
       p.score = p.hits = 0;
     }
@@ -382,6 +385,10 @@ export class Room {
         this.sockets.get(host.id)?.emit("notice", "You are now host");
       }
     }
+    if (this.active && this.players.length === 1 && this.online.length === 1) {
+      this.lastStanding = this.players[0].id;
+      return this.finish();
+    }
     if (this.drawer === id && this.phase === "draw") this.summary();
     else if (this.drawer === id && this.phase === "pick") this.next();
     else this.sync();
@@ -392,7 +399,10 @@ export class Room {
     if (!this.active) return;
     if (this.online.length < 2) {
       this.lone ||= now;
-      if (now - this.lone >= 30000) return this.finish();
+      if (now - this.lone >= 30000) {
+        this.lastStanding = this.online[0]?.id ?? "";
+        return this.finish();
+      }
     } else this.lone = 0;
     if (now >= this.deadline) {
       if (this.phase === "starting") this.next();
@@ -435,18 +445,24 @@ export class Room {
         "clear",
         "undo",
       ].includes(o.tool) ||
-      !limit(o.color, palette.length - 1) ||
+      (typeof o.color === "string"
+        ? !/^#[0-9a-f]{6}$/i.test(o.color)
+        : !limit(o.color, palette.length - 1)) ||
+      (o.height !== undefined && (!limit(o.height, 1600) || o.height < 240)) ||
       !limit(o.size, sizes.length - 1) ||
       !Array.isArray(o.points) ||
       o.points.length > 128 ||
       o.points.length % 2 ||
-      !o.points.every((v, i) => limit(v, i % 2 ? 599 : 799)) ||
+      !o.points.every((v, i) =>
+        limit(v, i % 2 ? (this.ops[0]?.height ?? o.height ?? 600) - 1 : 799),
+      ) ||
       (!o.points.length && !["undo", "clear", "remove"].includes(o.tool))
     )
       return;
     const op = {
       target: o.tool === "remove" ? o.target : undefined,
       tool: o.tool,
+      height: this.ops[0]?.height ?? o.height ?? 600,
       color: o.color,
       size: o.size,
       points: o.points,

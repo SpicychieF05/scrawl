@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, type PointerEvent } from "react";
 import {
+  Pipette,
   PaintBucket,
   PenTool,
   Pencil,
@@ -24,16 +25,21 @@ export class Ink {
     this.ops = ops;
     this.render();
   }
+  get height() {
+    return this.ops[0]?.height ?? 600;
+  }
   add(o: Op) {
+    const first = !this.ops.length;
     this.ops.push(o);
-    if (o.tool === "undo" || o.tool === "remove") this.render();
+    if (first || o.tool === "undo" || o.tool === "remove") this.render();
     else this.paint(o);
   }
   render() {
     if (!this.canvas) return;
     const ctx = this.canvas.getContext("2d")!;
+    if (this.canvas.height !== this.height) this.canvas.height = this.height;
     ctx.fillStyle = "white";
-    ctx.fillRect(0, 0, 800, 600);
+    ctx.fillRect(0, 0, 800, this.height);
     for (const group of this.visibleGroups())
       for (const o of group) this.paint(o);
   }
@@ -82,15 +88,20 @@ export class Ink {
     const { tool, points: p, color, size } = o;
     if (tool === "clear") {
       ctx.fillStyle = "white";
-      ctx.fillRect(0, 0, 800, 600);
+      ctx.fillRect(0, 0, 800, this.height);
       return;
     }
-    const hex = tool === "eraser" ? "#ffffff" : palette[color];
+    const hex =
+      tool === "eraser"
+        ? "#ffffff"
+        : typeof color === "string"
+          ? color
+          : palette[color];
     if (tool === "fill") {
-      const img = ctx.getImageData(0, 0, 800, 600),
+      const img = ctx.getImageData(0, 0, 800, this.height),
         d = img.data;
       const stack = [p[1] * 800 + p[0]],
-        seen = new Uint8Array(480000);
+        seen = new Uint8Array(800 * this.height);
       const [r, g, b] = d.slice(stack[0] * 4, stack[0] * 4 + 3);
       const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
       while (stack.length) {
@@ -110,7 +121,7 @@ export class Ink {
         if (n % 800) stack.push(n - 1);
         if (n % 800 !== 799) stack.push(n + 1);
         if (n >= 800) stack.push(n - 800);
-        if (n < 479200) stack.push(n + 800);
+        if (n < (this.height - 1) * 800) stack.push(n + 800);
       }
       ctx.putImageData(img, 0, 0);
       return;
@@ -213,13 +224,16 @@ export function Board({
   ink,
   send,
   solo = false,
+  chatSlot,
 }: {
   ink: Ink;
   send?: (op: Op) => void;
   solo?: boolean;
+  chatSlot?: (el: HTMLSpanElement | null) => void;
 }) {
   const [tool, T] = useState<Op["tool"]>("pen"),
-    [color, C] = useState(0),
+    [color, C] = useState<Op["color"]>(0),
+    [custom, setCustom] = useState("#843af4"),
     [size, S] = useState(1);
   const pending = useRef<Op | null>(null);
   const ref = useRef<HTMLCanvasElement>(null);
@@ -246,7 +260,16 @@ export function Board({
   function select(t: Op["tool"]) {
     flush(true);
     if (t === "clear" || t === "undo") {
-      const o = { tool: t, points: [], start: true, t: 0, color, size };
+      if (!ink.ops.length) return;
+      const o = {
+        height: ink.height,
+        tool: t,
+        points: [],
+        start: true,
+        t: 0,
+        color,
+        size,
+      };
       ink.add(o);
       send?.(o);
     } else T(t);
@@ -287,20 +310,36 @@ export function Board({
   function pointer(e: PointerEvent<HTMLCanvasElement>) {
     if (!send || !e.isPrimary) return;
     const b = e.currentTarget.getBoundingClientRect();
+    const height = ink.ops.length
+      ? ink.height
+      : Math.max(240, Math.min(1600, Math.round((800 * b.height) / b.width)));
+    const scale = Math.min(b.width / 800, b.height / height);
+    const left = b.left + (b.width - 800 * scale) / 2,
+      top = b.top + (b.height - height * scale) / 2;
+    if (
+      e.type === "pointerdown" &&
+      (e.clientX < left ||
+        e.clientX > left + 800 * scale ||
+        e.clientY < top ||
+        e.clientY > top + height * scale)
+    )
+      return;
     const point = [
-      Math.min(
-        799,
-        Math.max(0, Math.floor(((e.clientX - b.left) * 800) / b.width)),
-      ),
-      Math.min(
-        599,
-        Math.max(0, Math.floor(((e.clientY - b.top) * 600) / b.height)),
-      ),
+      Math.min(799, Math.max(0, Math.floor((e.clientX - left) / scale))),
+      Math.min(height - 1, Math.max(0, Math.floor((e.clientY - top) / scale))),
     ];
     if (e.type === "pointerdown") {
       if (e.button !== 0) return;
       e.currentTarget.setPointerCapture(e.pointerId);
-      const op = { tool, color, size, points: point, start: true, t: 0 };
+      const op = {
+        height,
+        tool,
+        color,
+        size,
+        points: point,
+        start: true,
+        t: 0,
+      };
       if (tool === "eraser") {
         pending.current = op;
         hold.current = window.setTimeout(() => {
@@ -370,6 +409,7 @@ export function Board({
                 <Download />
               </button>
             )}
+            {chatSlot && <span className="artistChatSlot" ref={chatSlot} />}
             <div className="row sizes">
               {sizes.map((n, i) => (
                 <button
@@ -400,6 +440,31 @@ export function Board({
                 }}
               />
             ))}
+            <label
+              title="Custom color"
+              className={
+                "picker" + (typeof color === "string" ? " selected" : "")
+              }
+              style={{
+                background: typeof color === "string" ? custom : undefined,
+              }}
+            >
+              <Pipette size={16} />
+              <input
+                type="color"
+                aria-label="Custom color"
+                value={custom}
+                onClick={() => {
+                  C(custom);
+                  if (tool === "eraser") T("pen");
+                }}
+                onChange={(e) => {
+                  setCustom(e.target.value);
+                  C(e.target.value);
+                  if (tool === "eraser") T("pen");
+                }}
+              />
+            </label>
           </div>
         </div>
       )}
@@ -437,7 +502,14 @@ export function highlights(gallery: Art[], winner: string) {
     c.fillRect(x - 4, y - 4, 440, 411);
     c.fillStyle = "white";
     c.fillRect(x, y, 432, 396);
-    c.drawImage(tile, x, y, 432, 324);
+    const scale = Math.min(432 / tile.width, 324 / tile.height);
+    c.drawImage(
+      tile,
+      x + (432 - tile.width * scale) / 2,
+      y + (324 - tile.height * scale) / 2,
+      tile.width * scale,
+      tile.height * scale,
+    );
     c.fillStyle = "#292040";
     c.font = '30px "Lilita One"';
     c.fillText(art.word, x + 14, y + 350, 400);
