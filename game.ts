@@ -85,6 +85,79 @@ export class Room {
   constructor(code: string) {
     this.code = code;
   }
+  ballots: Record<string, Record<string, number>> = {};
+  cooldown: Record<string, number> = {};
+  trial?: View["trial"];
+  banned: string[] = [];
+  resume(now: number) {
+    if (!this.trial) return;
+    if (this.deadline) this.deadline += now - this.trial.start;
+    this.trial = undefined;
+    if (this.phase === "draw")
+      this.sockets.get(this.drawer)?.emit("history", this.turn, this.ops);
+  }
+  moderate(p: Player, id: string, kind: string, now: number) {
+    const peer = this.sockets.get(p.id);
+    if (this.trial) {
+      const t = this.trial;
+      if (t.id !== id || p.id === id) return;
+      if (kind === "veto") {
+        this.resume(now);
+        this.cooldown[id] = now + 120000;
+        this.message(p.name + " cancelled the kick.");
+        for (const s of this.sockets.values())
+          s.emit("notice", p.name + " cancelled the kick.");
+      } else if (kind === "confirm") {
+        if (!t.yes.includes(p.id)) t.yes.push(p.id);
+        if (this.online.every((q) => q.id === id || t.yes.includes(q.id)))
+          return this.expel(now);
+      }
+      return this.sync();
+    }
+    if (
+      kind !== "ballot" ||
+      p.id === id ||
+      !this.online.some((q) => q.id === id) ||
+      this.phase === "end"
+    )
+      return;
+    if (this.online.length < 3)
+      return peer?.emit(
+        "notice",
+        "Voting needs at least three online players.",
+      );
+    if (this.cooldown[id] > now)
+      return peer?.emit(
+        "notice",
+        "Voting is on cooldown for " +
+          Math.ceil((this.cooldown[id] - now) / 1000) +
+          "s.",
+      );
+    const votes = (this.ballots[id] ??= {});
+    if (votes[p.id]) {
+      delete votes[p.id];
+      peer?.emit("notice", "Vote withdrawn");
+    } else {
+      votes[p.id] = now + 60000;
+      peer?.emit("notice", "Vote recorded");
+    }
+    if (
+      Object.keys(votes).length >= Math.ceil((this.online.length - 1) * 0.6)
+    ) {
+      this.trial = { id, start: now, end: now + 10000, yes: [] };
+      this.ballots = {};
+    }
+    this.sync();
+  }
+  expel(now: number) {
+    const id = this.trial!.id;
+    this.resume(now);
+    for (const [key, p] of this.keys) if (p === id) this.banned.push(key);
+    const peer = this.sockets.get(id);
+    peer?.emit("removed", "Removed by room vote.");
+    this.remove(id);
+    peer?.disconnect?.();
+  }
   get online() {
     return this.players.filter((p) => !p.away);
   }
@@ -101,8 +174,10 @@ export class Room {
     return this.settings.time * 1000;
   }
   join(socket: Peer, key: string, name: string, look: number[]) {
+    if (this.banned.includes(key)) return "Removed by room vote.";
     let p = this.players.find((p) => this.keys.get(key) === p.id);
     if (!p) {
+      if (this.trial) return "Room vote in progress. Try again in ten seconds.";
       if (this.settings.lock && this.active) return "This game is locked.";
       if (this.players.length >= this.settings.max) return "This room is full.";
       const base = name
@@ -142,6 +217,13 @@ export class Room {
     for (const [me, s] of this.sockets) {
       const drawing = me === this.drawer;
       const view: View = {
+        trial: this.trial,
+        counts: Object.fromEntries(
+          Object.entries(this.ballots).map(([id, b]) => [
+            id,
+            Object.keys(b).length,
+          ]),
+        ),
         code: this.code,
         players:
           this.finalScores?.map((p) => ({
@@ -227,6 +309,9 @@ export class Room {
     this.sync();
   }
   reset() {
+    this.ballots = {};
+    this.trial = undefined;
+    this.banned = [];
     this.finalScores = null;
     this.lastStanding = "";
     for (const p of this.players) {
@@ -378,12 +463,19 @@ export class Room {
       });
   }
   finish() {
+    this.ballots = {};
+    this.trial = undefined;
+    this.banned = [];
     if (this.phase === "summary" || this.phase === "draw") this.archive();
     this.finalScores = this.players.map((p) => ({ ...p, away: 0 }));
     this.set("end");
     for (const s of this.sockets.values()) s.emit("gallery", this.gallery);
   }
   remove(id: string) {
+    delete this.ballots[id];
+    for (const b of Object.values(this.ballots)) delete b[id];
+    if (this.trial?.id === id || this.players.length <= 3)
+      this.resume(Date.now());
     this.sockets.delete(id);
     this.players = this.players.filter((p) => p.id !== id);
     for (const [key, value] of this.keys)
@@ -407,6 +499,33 @@ export class Room {
     else this.sync();
   }
   tick(now: number) {
+    let changed = false;
+    for (const [id, votes] of Object.entries(this.ballots)) {
+      for (const [v, until] of Object.entries(votes))
+        if (until <= now || !this.online.some((q) => q.id === v)) {
+          delete votes[v];
+          changed = true;
+        }
+      if (
+        !Object.keys(votes).length ||
+        !this.online.some((q) => q.id === id) ||
+        this.online.length < 3
+      ) {
+        delete this.ballots[id];
+        changed = true;
+      }
+    }
+    if (this.trial) {
+      if (
+        this.online.length < 3 ||
+        !this.online.some((q) => q.id === this.trial?.id)
+      ) {
+        this.resume(now);
+        changed = true;
+      } else if (now >= this.trial.end) return this.expel(now);
+      else return;
+    }
+    if (changed) this.sync();
     for (const p of this.players)
       if (p.away && now - p.away >= 30000) this.remove(p.id);
     if (!this.active) return;

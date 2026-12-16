@@ -90,6 +90,8 @@ export type Chat = {
   private?: boolean;
 };
 export type View = {
+  counts?: Record<string, number>;
+  trial?: { id: string; end: number; start: number; yes: string[] };
   code: string;
   players: Player[];
   me: string;

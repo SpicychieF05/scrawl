@@ -13,8 +13,6 @@ import {
   Coffee,
   CircleHelp,
   MessageCircle,
-  Volume2,
-  VolumeX,
   Sun,
   Moon,
   Dices,
@@ -43,6 +41,9 @@ import "@fontsource/lilita-one/latin-400.css";
 import "@fontsource-variable/nunito/index.css";
 import "./style.css";
 import "./support.css";
+import "./extras.css";
+import { Sound, Guide, Privacy, Footer } from "./Extras";
+import { Share } from "./Share";
 import { fromChaiButton } from "./genie";
 import { FirstGame } from "./FirstGame";
 import {
@@ -79,13 +80,21 @@ const token =
 localStorage.seat = token;
 let sound: AudioContext | undefined;
 function beep(f = 520) {
-  if (!sound || localStorage.muted === "yes") return;
+  if (
+    !sound ||
+    Number(localStorage.volume ?? 70) === 0 ||
+    localStorage.muted === "yes"
+  )
+    return;
   const o = sound.createOscillator(),
     g = sound.createGain();
   o.frequency.value = f;
   o.connect(g);
   g.connect(sound.destination);
-  g.gain.setValueAtTime(0.07, sound.currentTime);
+  g.gain.setValueAtTime(
+    Number(localStorage.volume ?? 70) / 1000,
+    sound.currentTime,
+  );
   g.gain.exponentialRampToValueAtTime(0.001, sound.currentTime + 0.19);
   o.start();
   o.stop(sound.currentTime + 0.2);
@@ -94,9 +103,14 @@ window.addEventListener("pointerdown", () => {
   sound ??= new AudioContext();
   void sound.resume();
 });
+window.addEventListener("partyPop", () => {
+  beep(155);
+  setTimeout(() => beep(820), 55);
+});
 const act = (kind: string, value?: unknown) => {
   if (socket.connected) socket.emit("action", kind, value, current?.turn);
 };
+const sendInk = (op: Op) => act("ink", op);
 function Modal({
   children,
   close,
@@ -130,6 +144,9 @@ function App() {
         ? [...JSON.parse(localStorage.look), 0].slice(0, 4)
         : [0, 0, 0, 0],
     );
+  useEffect(() => {
+    localStorage.look = JSON.stringify(look);
+  }, [look]);
   const [code, C] = useState(invite),
     [join, J] = useState(!!invite),
     [solo, S] = useState(false),
@@ -196,6 +213,7 @@ function App() {
     });
     socket.on("removed", home);
     socket.on("notice", (msg: string) => {
+      if (msg === "Removed by room vote.") return home(msg);
       if (
         current &&
         ["This room is full.", "This game is locked."].includes(msg)
@@ -306,17 +324,14 @@ function App() {
         </div>
         {(v || solo) && <Logo />}
         <div className="row">
-          <button
-            aria-label="Toggle sound"
-            title="Sound"
-            onClick={() => {
+          <Sound
+            muted={muted}
+            toggle={() => {
               localStorage.muted = muted ? "no" : "yes";
               U(!muted);
               beep();
             }}
-          >
-            {muted ? <VolumeX /> : <Volume2 />}
-          </button>
+          />
           <button
             aria-label="Toggle theme"
             title="Theme"
@@ -413,6 +428,8 @@ function App() {
           </button>
         </main>
       )}
+      {!v && !solo && <Footer />}
+      {v?.trial && <Trial v={v} />}{" "}
       {((!v && !solo && !join) || v?.phase === "end" || showThanks) && (
         <a
           ref={dock}
@@ -465,20 +482,7 @@ function App() {
       )}
       {modal === "help" && (
         <Modal close={() => M("")}>
-          <h2>How to play</h2>
-          <p>1. Create a room and send the invite to 1–9 friends.</p>
-          <p>
-            2. Pick a secret word and draw it. Try the mirror brush for
-            perfectly matched wings, ears or eyes!
-          </p>
-          <p>
-            3. Type guesses in chat. Guess quickly for up to 500 points. As the
-            artist, help everyone guess to earn more.
-          </p>
-          <p>Vote after each turn and save your favorites from the gallery.</p>
-          <button className="yellow" onClick={() => M("")}>
-            Got it
-          </button>
+          <Guide />
         </Modal>
       )}
       {modal === "edit" && (
@@ -807,6 +811,39 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
     </section>
   );
 }
+function Trial({ v }: { v: View }) {
+  const t = v.trial!,
+    ref = useRef<HTMLDialogElement>(null),
+    [now, N] = useState(Date.now());
+  useLayoutEffect(() => {
+    ref.current?.showModal();
+    const i = setInterval(() => N(Date.now()), 150);
+    return () => clearInterval(i);
+  }, []);
+  return (
+    <dialog className="trial" ref={ref} onCancel={(e) => e.preventDefault()}>
+      <h2>Remove {v.players.find((p) => p.id === t.id)?.name}?</h2>
+      <strong>{Math.max(0, Math.ceil((t.end - now - offset) / 1000))}s</strong>
+      <p>
+        Game paused. One Don’t stops the kick. If time runs out, the player
+        leaves.
+      </p>
+      {v.me !== t.id && (
+        <div className="row">
+          <button className="yellow" onClick={() => act("veto", t.id)}>
+            Don’t
+          </button>
+          <button
+            disabled={t.yes.includes(v.me)}
+            onClick={() => act("confirm", t.id)}
+          >
+            Kick
+          </button>
+        </div>
+      )}
+    </dialog>
+  );
+}
 function Character({
   player,
   own,
@@ -825,7 +862,41 @@ function Character({
   const reaction = player.reaction;
   const mood = reaction && reaction.until > now ? reaction.name : undefined;
   const avatar = <Buddy look={player.look} mood={mood} />;
-  if (!own) return avatar;
+  if (!own && current?.phase === "end") return avatar;
+  if (!own)
+    return (
+      <button
+        className="plain kickTarget"
+        aria-label={"Hold to vote against " + player.name}
+        title="Hold right-click or touch to vote"
+        onPointerDown={(e) => {
+          if (
+            current?.phase === "end" ||
+            !(e.button === 2 || e.pointerType === "touch")
+          )
+            return;
+          cancel();
+          const el = e.currentTarget;
+          el.setPointerCapture(e.pointerId);
+          el.classList.add("voting");
+          timer.current = window.setTimeout(() => {
+            el.classList.remove("voting");
+            act("ballot", player.id);
+          }, 800);
+        }}
+        onPointerUp={(e) => {
+          cancel();
+          e.currentTarget.classList.remove("voting");
+        }}
+        onLostPointerCapture={(e) => {
+          cancel();
+          e.currentTarget.classList.remove("voting");
+        }}
+        onPointerCancel={cancel}
+      >
+        {avatar}
+      </button>
+    );
   return (
     <>
       <button
@@ -839,7 +910,14 @@ function Character({
           e.currentTarget.setPointerCapture(e.pointerId);
           timer.current = window.setTimeout(() => setOpen(true), 450);
         }}
-        onPointerUp={cancel}
+        onPointerUp={(e) => {
+          cancel();
+          if (open)
+            document
+              .elementFromPoint(e.clientX, e.clientY)
+              ?.closest<HTMLButtonElement>(".expressions button")
+              ?.click();
+        }}
         onLostPointerCapture={cancel}
         onPointerCancel={cancel}
         onClick={(e) => {
@@ -851,7 +929,7 @@ function Character({
       {open &&
         createPortal(
           <Modal close={() => setOpen(false)}>
-            <h2>React</h2>
+            <Buddy look={player.look} />
             <div className="expressions">
               {expressions.map((name) => (
                 <button
@@ -888,7 +966,10 @@ function Game({
     const id = setInterval(() => time(Date.now()), 200);
     return () => clearInterval(id);
   }, []);
-  const left = Math.max(0, Math.ceil((v.deadline - now - offset) / 1000));
+  const left = Math.max(
+    0,
+    Math.ceil((v.deadline - (v.trial?.start ?? now + offset)) / 1000),
+  );
   const artist = v.drawer === v.me,
     drawer = v.players.find((p) => p.id === v.drawer);
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
@@ -905,6 +986,7 @@ function Game({
     if (
       el &&
       prev.current.id !== leader &&
+      !document.documentElement.classList.contains("calm") &&
       !matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       const step = el.parentElement!.offsetHeight;
@@ -970,7 +1052,14 @@ function Game({
             />
           )}
           <small>{i + 1}</small>
-          <span className="portrait">{character(p)}</span>
+          <span className="portrait">
+            {character(p)}
+            {!!v.counts?.[p.id] && (
+              <small key={v.counts[p.id]} className="boot">
+                🥾{v.counts[p.id]}
+              </small>
+            )}
+          </span>
           <div className="info">
             <b>{p.name}</b>
             <small>
@@ -1030,6 +1119,7 @@ function Game({
             </div>
           ))}
         </div>
+        <Share players={players} gallery={gallery} />
         {gallery.some((a) => a.ops.length > 0) && (
           <button
             className="invite"
@@ -1130,7 +1220,7 @@ function Game({
                 key={v.turn}
                 ink={ink}
                 chatSlot={artist ? setSlot : undefined}
-                send={artist ? (op) => act("ink", op) : undefined}
+                send={artist ? sendInk : undefined}
               />
             </>
           ) : (
@@ -1159,7 +1249,9 @@ function Game({
   );
 }
 const root = createRoot(document.getElementById("root")!);
-if (location.pathname.replace(/\/$/, "") === "/support") {
+if (location.pathname.replace(/\/$/, "") === "/privacy")
+  root.render(<Privacy />);
+else if (location.pathname.replace(/\/$/, "") === "/support") {
   document.title = "Support Scrawl · Chirantan Mallick";
   import("./Support").then(({ Support }) => root.render(<Support />));
 } else root.render(<App />);

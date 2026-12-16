@@ -4,8 +4,11 @@ import { Server } from "socket.io";
 import { Room } from "./game.ts";
 import { action, validProfile } from "./actions.ts";
 import type { Player } from "./src/shared.ts";
+import { blockedAgent } from "./crawler.ts";
 export function attachGame(http: HttpServer) {
   const io = new Server(http, {
+    allowRequest: (req, done) =>
+      done(null, !blockedAgent(req.headers["user-agent"])),
     destroyUpgrade: false,
     maxHttpBufferSize: 16384,
     pingInterval: 5000,

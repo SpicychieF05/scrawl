@@ -1,8 +1,50 @@
+![Scrawl mascot holding a paintbrush and palette](public/banner.png)
+
 # Scrawl
 
-A browser drawing party for 2–10 friends. React and Canvas handle the interface. The Cloudflare build serves the UI and rooms together. The Node build uses Socket.IO.
+**[Play Scrawl](https://scrawl-cm.pages.dev)** · [Support the developer](https://scrawl-cm.pages.dev/support)
 
-## Start
+Draw a clue, race to guess the word, then replay the best drawings. Scrawl runs in a desktop or mobile browser for 2–10 players. No sign-up required.
+
+1. Choose a nickname and avatar, then select **Create room**.
+2. Use the link icon to copy the invite URL or the copy icon to share just the six-character code.
+3. Choose topics and timers, then start once a friend joins. On mobile, tap the chat bubble to guess while keeping the drawing in view.
+
+For practice, open **Solo studio**. For a group, keep the invite private.
+
+## Rebuild and publish on Cloudflare
+
+Run these from the repository root with Node.js 24. Install dependencies after cloning or when the lockfile changes.
+
+```sh
+npm ci
+npm test
+npm run cf:build
+npx wrangler deploy --dry-run
+```
+
+For a release, sign in once with `npx wrangler login` and check the account with `npx wrangler whoami`. Then run the following command. It rebuilds both the browser app and Worker before publishing.
+
+```sh
+npm run cf:deploy
+```
+
+Open [Scrawl](https://scrawl-cm.pages.dev) and create a room. The Pages address forwards to the Worker, so ordinary updates need no separate Pages deployment. See the [Pages guide](domain/README.md) for binding changes. For local Cloudflare testing use `npm run cf:dev`.
+
+## Room safety and controls
+
+- Hold right-click on another avatar for 800 ms, or long-press on touch. Repeat to withdraw. Each vote lasts 60 seconds. At least three players must be online.
+- When 60% of online players excluding the target vote to remove them (rounded up), play pauses for ten seconds. Any eligible player can select **Don’t** to cancel. Their name appears in the room and the target gets a two-minute cooldown.
+- Unanimous **Kick** confirmation or timer expiry removes the player. The room blocks that guest token until match end. A new browser identity can bypass this protection. The host also has a separate lobby removal control.
+- Hold your own avatar to tap or drag to a reaction. Hold the speaker for volume. Open **How to play** for the full guide and reduced motion setting.
+
+## Sharing
+
+Create an Instagram image from the [support page](https://scrawl-cm.pages.dev/support). Save the PNG and copy the caption or use the native share sheet when supported. Finish posting yourself. After a game, **Share match** creates a podium card with the top drawing when available. Check that everyone is happy sharing their names and art.
+
+Read the [privacy page](https://scrawl-cm.pages.dev/privacy) or contact [Chirantan Mallick](mailto:connect.chirantan@gmail.com).
+
+## Run locally
 
 Use Node.js 24 and npm. Run these commands from the project folder.
 
@@ -16,7 +58,7 @@ Open http://127.0.0.1:4173. Use a separate browser profile or an incognito windo
 
 For local development, run `npm run dev` and open the URL printed by Vite. The multiplayer server shares that port. No separate process on 4173 is needed. Use the same URL in every browser. A server restart clears active rooms.
 
-## Playing
+## Game rules
 
 Create a room, share its link or six-character code, and set the round count, draw time and seats. Optional custom English prompts accept commas or newlines. Use three or more distinct prompts for custom-only games. Small custom pools repeat when exhausted. The host can lock an active game against new players. Joining mid-game permits immediate guesses and adds you to the drawing rotation next round.
 
@@ -26,23 +68,34 @@ Correct guessers and the artist share a private conversation. Wrong guesses are 
 
 During a match, the last player left wins after any disconnect grace periods expire. Departures after the game ends leave the final standings unchanged.
 
+## Drawing tools
+
 Zoom up to 10× at the cursor with the mouse wheel, or pinch around a detail with two fingers. Pan with two fingers or a right or middle mouse drag. Reset returns to the full drawing. Use the 1 px size for fine lines. Zoom is local to the artist.
 
 Pen P, brush B, pencil N, paintball A, eraser E (drag to rub out pixels, hold for 480 ms to remove one stroke), bucket G, mirror M, size [ and ], colors 1–9, undo Ctrl/Cmd+Z. Clear can be undone. Summaries compress pauses for replay. Save individual drawings as PNG or take a highlight sheet of up to six favorite drawings from the final results before the host resets.
 
+## AI crawlers and source access
+
+[robots.txt](public/robots.txt) asks listed AI crawlers to stay off the site. Other crawlers are asked to skip invite and API paths. The [server filter](crawler.ts) returns HTTP 403 for requests identifying themselves as listed crawlers on Cloudflare and the production Node server. The rules file remains readable. Update both lists together and run the tests.
+
+These controls depend on the declared user agent. A client can omit or change it. Anyone who can play can inspect the JavaScript, artwork and network traffic the browser receives. Keep private game logic on the server, credentials outside the repository and production source maps out of public builds. Website rules cannot restrict copies from a public Git repository.
+
 ## Verification
 
+- `node features.mjs` checks the guide, volume, party popper, share image and privacy page in desktop and mobile Chrome. Use a running server and set `BASE_URL` to override the default address.
 - `npm test` runs the game logic tests, including a simulated ten-seat, ten-round match.
 - `npm run build` checks strict TypeScript and creates dist.
 - `npm run e2e` needs a running default local server, a fresh production build and installed Chrome. It opens three independent Playwright contexts. Set SHOTS to an existing directory to capture screenshots.
 
-## Cloudflare Workers
+## Production hosting
+
+[Cloudflare Pages](domain/README.md) forwards requests from scrawl-cm.pages.dev through the GAME service binding to the Scrawl Worker. The Worker checks requests before serving assets or opening room connections. All asset requests count toward Worker usage.
 
 Run `npm run cf:dev` to build and serve Scrawl locally with Wrangler. Use its printed URL. Rebuild after client changes. To run the Chrome game test from a second PowerShell window, set `$env:BASE_URL="http://127.0.0.1:8787"` (adjust to match Wrangler) and run `npm run e2e`.
 
 The Cloudflare build uses native WebSockets at /api/room/ and serves dist-cloudflare with SPA fallback for invite and support URLs. Each room uses a SQLite-backed Durable Object. Alarms drive timers, hints, reconnect grace and cleanup. The object stores game state, chat and strokes for hibernation and clears room data when empty or after an hour of inactivity. Monitor Workers and Durable Objects quotas, especially writes during drawing.
 
-Run `npm run cf:build` and `npx wrangler deploy --dry-run` for a local packaging check. For a public release, sign in with `npx wrangler login`, confirm the account with `npx wrangler whoami`, and run `npm run cf:deploy`. The first deployment provisions the ROOMS binding through wrangler.jsonc. Share the resulting workers.dev URL. Keep credentials outside the project.
+Run `npm run cf:build` and `npx wrangler deploy --dry-run` for a local packaging check. For a public release, sign in with `npx wrangler login`, confirm the account with `npx wrangler whoami`, and run `npm run cf:deploy`. The first deployment provisions the ROOMS binding through wrangler.jsonc. Share https://scrawl-cm.pages.dev. Keep credentials outside the project.
 
 ## Node hosting and limits
 

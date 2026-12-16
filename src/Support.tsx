@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Share2,
-  Star,
   Copy,
   Check,
   Clock3,
@@ -16,6 +15,8 @@ import {
   Sun,
 } from "lucide-react";
 import { ChaiArt } from "./ChaiArt";
+import { Footer } from "./Extras";
+import { Share } from "./Share";
 import { Logo } from "./art";
 
 const payee = "Chirantan Mallick",
@@ -170,7 +171,11 @@ export function Support() {
       </header>
       <main ref={page} className="chaiPage">
         <article>
-          <ChaiArt level={level} thanks={status === "thanks"} />
+          <ChaiArt
+            amount={valid ? Number(value) : 0}
+            level={level}
+            thanks={status === "thanks"}
+          />
           <h1>Ek chai toh pila de, bhai!</h1>
           <p>
             Hi, I’m Chirantan. I made Scrawl for that moment when you draw a
@@ -191,14 +196,7 @@ export function Support() {
               <Share2 />
               Share Scrawl
             </button>
-            <a
-              href="https://github.com/SpicychieF05/scrawl"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Star size={19} />
-              Star on GitHub
-            </a>
+            <Share />
           </div>
         </article>
         <section
@@ -366,6 +364,7 @@ export function Support() {
           )}
         </section>
       </main>
+      <Footer />
       {alert && (
         <div className="toast" role="status">
           {alert}

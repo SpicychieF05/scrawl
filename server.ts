@@ -1,9 +1,17 @@
 import express from "express";
 import { createServer } from "node:http";
 import { attachGame } from "./multiplayer.ts";
+import { blockedAgent } from "./crawler.ts";
 const app = express();
+app.use((req, res, next) => {
+  if (req.path !== "/robots.txt" && blockedAgent(req.get("user-agent"))) {
+    res.set("Cache-Control", "no-store").sendStatus(403);
+    return;
+  }
+  next();
+});
 app.use(express.static("dist"));
-app.get(["/support", "/room/:code"], (_, res) =>
+app.get(["/privacy","/support", "/room/:code"], (_, res) =>
   res.sendFile("index.html", { root: "dist" }),
 );
 const http = createServer(app);

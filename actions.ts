@@ -44,6 +44,9 @@ export function action(
     s.emit("removed", "");
     return;
   }
+  if (["confirm", "veto", "ballot"].includes(kind) && typeof value === "string")
+    return r.moderate(p, value, kind, now);
+  if (r.trial) return;
   if (kind === "expression" && expressions.includes(value as Expression)) {
     if (p.reaction && p.reaction.until > now + 3000) return;
     p.reaction = { name: value as Expression, until: now + 3500 };

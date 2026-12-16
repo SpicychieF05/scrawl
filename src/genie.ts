@@ -6,11 +6,15 @@ async function animateGenie(
   opening: boolean,
 ) {
   const start = card.getBoundingClientRect();
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (
+    document.documentElement.classList.contains("calm") ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    return;
 
   const destX = end.left + end.width / 2,
     destY = end.top + end.height / 2;
-  const strips = opening ? 36 : 48;
+  const strips = opening ? 14 : 22;
   const visible = Math.min(start.height, innerHeight - start.top);
   if (visible <= 0) return;
   const step = visible / strips;
@@ -76,7 +80,11 @@ async function animateGenie(
   card.style.visibility = "";
 }
 export async function minimize(card: HTMLElement, dock: HTMLElement) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (
+    document.documentElement.classList.contains("calm") ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    return;
   await animateGenie(
     card,
     dock.getBoundingClientRect(),
@@ -93,7 +101,11 @@ export async function minimize(card: HTMLElement, dock: HTMLElement) {
 export function fromChaiButton(
   e: import("react").MouseEvent<HTMLAnchorElement>,
 ) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (
+    document.documentElement.classList.contains("calm") ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    return;
   const link = e.currentTarget;
   const box = link.getBoundingClientRect();
   const x = Math.round((1000 * (box.left + box.width / 2)) / innerWidth);

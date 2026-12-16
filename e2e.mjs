@@ -122,6 +122,18 @@ try {
     );
   }
   console.log("Link and code verified");
+  for (const page of [a, b]) {
+    await page
+      .locator(".kickTarget")
+      .last()
+      .click({ button: "right", delay: 880 });
+    if (page === a) await b.locator(".boot").waitFor();
+  }
+  await c.locator(".trial").waitFor();
+  assert.equal(await c.locator(".trial button").count(), 0);
+  await b.locator(".trial").getByRole("button", { name: "Don’t" }).click();
+  await a.locator(".trial").waitFor({ state: "detached" });
+  console.log("Vote and veto verified");
   await a.locator(".option").first().locator("button").first().click();
   await a.locator(".option").first().locator("button").first().click();
   await a.locator(".option").nth(2).locator("button").last().click();
@@ -310,6 +322,10 @@ try {
   await b.reload();
   await b.getByText("Game over!").waitFor();
   assert.equal(await b.locator(".firstGame").count(), 0);
+  await a.getByText("Share match", { exact: true }).click();
+  await a.locator(".shareCard img").waitFor();
+  await snap(a, "matchShare");
+  await a.keyboard.press("Escape");
   const ready = a.waitForEvent("download");
   await a.getByText("Save highlight sheet").click();
   const png = await ready;

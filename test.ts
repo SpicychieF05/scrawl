@@ -208,3 +208,81 @@ test("lobby and countdown exits award no win", () => {
   assert.equal(r.phase, "lobby");
   assert.equal(r.lastStanding, "");
 });
+
+import { readFileSync } from "node:fs";
+import { blockedAgent } from "./crawler.ts";
+test("crawler rules cover declared agents and allow ordinary players", () => {
+  const rules = readFileSync(
+    new URL("./public/robots.txt", import.meta.url),
+    "utf8",
+  );
+  const agents = [...rules.matchAll(/^User-agent: ([\w-]+)/gm)].map(
+    (m) => m[1],
+  );
+  assert(agents.includes("GPTBot") && agents.includes("ClaudeBot"));
+  for (const agent of agents)
+    assert(blockedAgent("Mozilla/5.0 " + agent.toLowerCase() + "/1.0"), agent);
+  assert(!blockedAgent("Mozilla/5.0 Chrome/130.0 Safari/537.36"));
+  assert(!blockedAgent("Googlebot/2.1"));
+});
+
+test("room votes expire, withdraw and pause only at the rounded threshold", () => {
+  const {
+    r,
+    players: [a, b, c],
+    add,
+  } = fixture();
+  const d = add(3),
+    e = add(4),
+    now = Date.now();
+  r.moderate(a, c.id, "ballot", now);
+  r.moderate(a, c.id, "ballot", now);
+  assert.equal(Object.keys(r.ballots[c.id]).length, 0);
+  r.moderate(a, c.id, "ballot", now);
+  r.tick(now + 60001);
+  assert.equal(r.ballots[c.id], undefined);
+  r.set("starting", 3000);
+  const end = r.deadline;
+  for (const p of [a, b]) r.moderate(p, c.id, "ballot", now);
+  assert.equal(!!r.trial, false);
+  r.moderate(d, c.id, "ballot", now);
+  r.tick(now + 5000);
+  assert.equal(r.phase, "starting");
+  r.moderate(c, c.id, "veto", now + 5000);
+  assert.equal(!!r.trial, true);
+  r.moderate(e, c.id, "veto", now + 5000);
+  assert.equal(r.deadline, end + 5000);
+  assert.equal(!!r.trial, false);
+  r.moderate(a, c.id, "ballot", now + 5100);
+  assert.equal(r.ballots[c.id], undefined);
+});
+test("kick timeout and unanimous confirmation transfer host and block the guest until match end", () => {
+  for (const unanimous of [true, false]) {
+    const {
+        r,
+        players: [a, b, c],
+        add,
+      } = fixture(),
+      now = Date.now();
+    for (const p of [b, c]) r.moderate(p, a.id, "ballot", now);
+    if (unanimous)
+      for (const p of [b, c]) r.moderate(p, a.id, "confirm", now + 10);
+    else r.tick(now + 10000);
+    assert.equal(r.players.length, 2);
+    assert.equal(r.host, b.id);
+    assert.equal(typeof add(0), "string");
+    r.moderate(c, b.id, "ballot", now);
+    assert.equal(!!r.trial, false);
+    r.finish();
+    assert.equal(typeof add(0), "object");
+  }
+});
+test("departing target cancels the paused vote", () => {
+  const {
+    r,
+    players: [a, b, c],
+  } = fixture();
+  for (const p of [a, b]) r.moderate(p, c.id, "ballot", Date.now());
+  r.remove(c.id);
+  assert.equal(r.trial, undefined);
+});

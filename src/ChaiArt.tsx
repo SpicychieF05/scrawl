@@ -1,14 +1,40 @@
+import { useRef, useEffect, useState } from "react";
 import { Buddy } from "./art";
 export function ChaiArt({
+  amount = 0,
   level,
   thanks = false,
 }: {
+  amount?: number;
   level: number;
   thanks?: boolean;
 }) {
+  const prev = useRef(amount),
+    [sad, S] = useState(false);
+  useEffect(() => {
+    S(amount < prev.current);
+    prev.current = amount;
+    const id = setTimeout(() => S(false), 820);
+    return () => clearTimeout(id);
+  }, [amount]);
+  const party = amount === 5000 && !thanks;
+  useEffect(() => {
+    if (party) {
+      const id = setTimeout(
+        () => window.dispatchEvent(new Event("partyPop")),
+        610,
+      );
+      return () => clearTimeout(id);
+    }
+  }, [party]);
   const n = thanks ? 5 : level;
   return (
-    <div className={"teaArt level" + n} aria-hidden>
+    <div
+      className={
+        "teaArt level" + n + (party ? " firing" : "") + (sad ? " sad" : "")
+      }
+      aria-hidden
+    >
       <svg
         viewBox="0 0 440 176"
         className="scene"
@@ -57,8 +83,8 @@ export function ChaiArt({
           <circle cx="47" cy="42" r="6" />
         </g>
       </svg>
-      <div className="teaBuddy" key={n}>
-        <Buddy look={[0, [0, 1, 0, 2, 1, 2][n], n >= 4 ? 0 : 4, 0]} />
+      <div className="teaBuddy" key={amount + "-" + n}>
+        <Buddy look={[2, sad ? 4 : [0, 0, 0, 1, 0, 2][n], 1, 1]} />
       </div>
       <svg
         className="cup"
@@ -82,17 +108,49 @@ export function ChaiArt({
           d="M48 82Q25 66 41 62Q45 62 48 66Q54 58 60 65Q65 72 48 82Z"
         />
       </svg>
-      {n === 5 && (
+      {party && (
+        <svg
+          className="blaster"
+          viewBox="0 0 440 176"
+          fill="#ffcd47"
+          stroke="#292040"
+          strokeWidth="4"
+          strokeLinejoin="round"
+        >
+          <path className="string" d="M244 117L183 119" fill="none" />
+          <ellipse
+            className="pull"
+            cx="183"
+            cy="119"
+            rx="15"
+            ry="12"
+            fill="#78dcc1"
+          />
+          <g className="tube">
+            <path d="M233 107L286 46L322 81L253 129Z" />
+            <path d="M245 92L265 70L295 99L272 115Z" fill="#ff7787" />
+            <path d="M278 48l11 -11 42 42 -10 11Z" fill="#9573ed" />
+            <ellipse cx="260" cy="121" rx="16" ry="12" fill="#78dcc1" />
+          </g>
+        </svg>
+      )}
+      {party && (
         <div className="party">
           {Array.from({ length: 26 }, (_, i) => (
             <i
               key={i}
-              style={{
-                left: ((i * 37) % 98) + "%",
-                top: ((i * 19) % 69) + "%",
-                background: ["#f87391", "#5eccac", "#ffcc42", "#9260df"][i % 4],
-                animationDelay: (i % 6) * 0.06 + "s",
-              }}
+              style={
+                {
+                  left: "70%",
+                  "--dx": ((i * 73) % 330) - 225 + "px",
+                  "--dy": -(((i * 39) % 145) + 45) + "px",
+                  top: "33%",
+                  background: ["#f87391", "#5eccac", "#ffcc42", "#9260df"][
+                    i % 4
+                  ],
+                  animationDelay: 0.6 + (i % 6) * 0.024 + "s",
+                } as React.CSSProperties
+              }
             />
           ))}
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, type PointerEvent } from "react";
+import { memo, useEffect, useState, useRef, type PointerEvent } from "react";
 import {
   Pipette,
   PaintBucket,
@@ -220,7 +220,7 @@ const tools = [
   ["undo", Undo2, "Undo (Ctrl + Z)"],
   ["clear", Trash2, "Clear"],
 ] as const;
-export function Board({
+export const Board = memo(function Board({
   ink,
   send,
   solo = false,
@@ -289,6 +289,7 @@ export function Board({
     function key(e: KeyboardEvent) {
       if (
         !send ||
+        document.querySelector("dialog[open]") ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement
       )
@@ -514,7 +515,7 @@ export function Board({
           width="800"
           height="600"
           aria-label="Drawing canvas"
-          style={{ cursor: send ? "crosshair" : "default" }}
+          data-tool={send ? tool : undefined}
           onPointerDown={start}
           onPointerMove={move}
           onPointerUp={end}
@@ -533,7 +534,45 @@ export function Board({
         )}
       </div>
       {send && (
-        <div className="toolbar">
+        <div
+          className="toolbar"
+          onPointerMove={(e) => {
+            if (
+              e.pointerType !== "mouse" ||
+              !matchMedia("(hover:hover) and (pointer:fine)").matches
+            )
+              return;
+            const bar = e.currentTarget;
+            if (
+              document.documentElement.classList.contains("calm") ||
+              matchMedia("(prefers-reduced-motion: reduce)").matches
+            )
+              return;
+            const nodes = Array.from(
+              bar.querySelectorAll<HTMLElement>("button[title],.picker"),
+            );
+            const scales = nodes.map((b) => {
+              const rect = b.getBoundingClientRect();
+              return Math.max(
+                0,
+                1 -
+                  Math.hypot(
+                    e.clientX - rect.left - rect.width / 2,
+                    e.clientY - rect.top - rect.height / 2,
+                  ) /
+                    78,
+              );
+            });
+            nodes.forEach((b, i) =>
+              b.style.setProperty("--dock", String(1 + 0.5 * scales[i])),
+            );
+          }}
+          onPointerLeave={(e) =>
+            e.currentTarget
+              .querySelectorAll<HTMLElement>("[title]")
+              .forEach((b) => b.style.removeProperty("--dock"))
+          }
+        >
           <div className="row">
             {tools.map(([v, I, label]) => (
               <button
@@ -556,7 +595,7 @@ export function Board({
               {sizes.map((n, i) => (
                 <button
                   key={n}
-                  title={n + " px"}
+                  title={n + " px · [ / ]"}
                   className={i === size ? "active" : ""}
                   onClick={() => S(i)}
                 >
@@ -572,7 +611,7 @@ export function Board({
             {palette.map((v, i) => (
               <button
                 key={v}
-                title={v}
+                title={v + (i < 9 ? " (" + (i + 1) + ")" : "")}
                 aria-label={"Ink " + v}
                 style={{ background: v }}
                 className={color === i ? "selected" : ""}
@@ -612,7 +651,7 @@ export function Board({
       )}
     </div>
   );
-}
+});
 export function highlights(gallery: Art[], winner: string) {
   const best = gallery
     .filter((a) => a.ops.length)

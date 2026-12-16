@@ -3,7 +3,9 @@ import { Room, type Peer } from "../game.ts";
 import { action, validProfile } from "../actions.ts";
 import type { Op } from "../src/shared.ts";
 
+import { blockedAgent } from "../crawler.ts";
 interface Env {
+  ASSETS: Fetcher;
   ROOMS: DurableObjectNamespace<RoomObject>;
 }
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -16,6 +18,15 @@ function newCode() {
 export default {
   async fetch(req: Request, env: Env) {
     const url = new URL(req.url);
+    if (
+      url.pathname !== "/robots.txt" &&
+      blockedAgent(req.headers.get("User-Agent"))
+    )
+      return new Response("Forbidden", {
+        status: 403,
+        headers: { "Cache-Control": "no-store" },
+      });
+    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     const target = url.pathname.match(/^\/api\/room\/(new|[A-Z0-9]{6})$/)?.[1];
     if (!target) return new Response("Unknown endpoint", { status: 404 });
     if (req.headers.get("Origin") !== url.origin)
@@ -241,8 +252,11 @@ export class RoomObject extends DurableObject<Env> {
       JSON.stringify(snapshot(r)),
     );
     const times = [expires, ...pending];
-    for (const p of r.players) if (p.away) times.push(p.away + 30000);
-    if (r.active) {
+    for (const p of r.players)
+      if (!r.trial && p.away) times.push(p.away + 30000);
+    for (const b of Object.values(r.ballots)) times.push(...Object.values(b));
+    if (r.trial) times.push(r.trial.end);
+    else if (r.active) {
       if (r.online.length) times.push(r.deadline);
       if (r.lone) times.push(r.lone + 30000);
       if (r.phase === "draw")

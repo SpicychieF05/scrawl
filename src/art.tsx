@@ -39,7 +39,7 @@ export function Buddy({
       />
       <path d="M56 146Q33 150 34 177Q38 197 75 187L88 169M145 156Q185 147 186 179Q177 197 143 186L128 167" />
       {kind === 1 && (
-        <g>
+        <g className="ears">
           {[0, 1].map((i) => (
             <g key={i} transform={i ? "translate(220) scale(-1 1)" : ""}>
               <path d="M39 96Q14 14 35 12Q49 9 89 49Z" />
@@ -65,7 +65,14 @@ export function Buddy({
         opacity=".18"
         stroke="none"
       />
-      <path d="M53 127Q42 119 28 131Q12 151 33 159Q50 161 59 148M166 132Q175 118 192 132Q209 154 185 159Q170 157 166 148" />
+      <path
+        className="leftPaw"
+        d="M53 127Q42 119 28 131Q12 151 33 159Q50 161 59 148"
+      />
+      <path
+        className="rightPaw"
+        d="M166 132Q175 118 192 132Q209 154 185 159Q170 157 166 148"
+      />
       {kind === 1 && (
         <path
           strokeWidth="3"
@@ -161,23 +168,29 @@ export function Buddy({
       ) : (
         <>
           {[82, 138].map((x) => (
-            <g key={x} transform={"translate(" + x + " 104)"}>
-              {e === 1 ? (
-                <path d="M-10 1Q-1 -15 10 1" fill="none" />
-              ) : e === 2 ? (
-                <path
-                  d="M0 11L-12 -2Q-16 -16 0 -9Q16 -16 12 -2Z"
-                  fill="#fb4576"
-                  strokeWidth="3"
-                />
-              ) : e === 3 ? (
-                <path d="M-9 -5L9 6M9 -5L-9 6" />
-              ) : (
-                <>
-                  <ellipse rx="7" ry="10" fill="#292240" />
-                  <circle cx="-2" cy="-4" r="3" fill="white" stroke="none" />
-                </>
-              )}
+            <g
+              key={x}
+              style={{ translate: "var(--eyeX,0px) var(--eyeY,0px)" }}
+              transform={"translate(" + x + " 104)"}
+            >
+              <g className="blink">
+                {e === 1 ? (
+                  <path d="M-10 1Q-1 -15 10 1" fill="none" />
+                ) : e === 2 ? (
+                  <path
+                    d="M0 11L-12 -2Q-16 -16 0 -9Q16 -16 12 -2Z"
+                    fill="#fb4576"
+                    strokeWidth="3"
+                  />
+                ) : e === 3 ? (
+                  <path d="M-9 -5L9 6M9 -5L-9 6" />
+                ) : (
+                  <>
+                    <ellipse rx="7" ry="10" fill="#292240" />
+                    <circle cx="-2" cy="-4" r="3" fill="white" stroke="none" />
+                  </>
+                )}
+              </g>
             </g>
           ))}
           {e === 4 ? (
@@ -233,12 +246,58 @@ export function Buddy({
     </svg>
   );
 }
+import { useRef, useLayoutEffect } from "react";
+let played = false;
 export function Logo() {
+  const ref = useRef<HTMLDivElement>(null),
+    clicks = useRef(0);
+  useLayoutEffect(() => {
+    if (!played && ref.current?.closest(".home")) {
+      played = true;
+      ref.current.classList.add("intro");
+    }
+  }, []);
+
   return (
-    <div className="logo" aria-label="Scrawl">
+    <div
+      ref={ref}
+      className="logo"
+      onClick={() => {
+        if (
+          ++clicks.current % 5 === 0 &&
+          !document.documentElement.classList.contains("calm") &&
+          !matchMedia("(prefers-reduced-motion: reduce)").matches
+        )
+          document
+            .querySelector(".avatar .buddy")
+            ?.animate(
+              [
+                { rotate: "0deg" },
+                { rotate: "-22deg", translate: "0 -20%" },
+                { rotate: "360deg" },
+              ],
+              { duration: 725 },
+            );
+      }}
+      aria-label="Scrawl"
+    >
       {[..."Scrawl"].map((l, i) => (
         <span
           key={i}
+          onPointerEnter={(e) => {
+            if (
+              !document.documentElement.classList.contains("calm") &&
+              !matchMedia("(prefers-reduced-motion: reduce)").matches
+            )
+              e.currentTarget.animate(
+                [
+                  { translate: "0 0" },
+                  { translate: "0 -13%", rotate: "9deg" },
+                  { translate: "0 0" },
+                ],
+                { duration: 360 },
+              );
+          }}
           style={{
             color: [
               "#ff837e",
