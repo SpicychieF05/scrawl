@@ -65,6 +65,12 @@ const socket: Pick<CloudSocket, "on" | "emit" | "connected" | "disconnect"> & {
   import.meta.env.MODE === "cloudflare"
     ? new CloudSocket()
     : io({ autoConnect: false });
+let practiceGame: ReturnType<typeof import("./bots").practice> | undefined;
+const events = new EventTarget();
+function listen<T extends unknown[]>(event: string, fn: (...args: T) => void) {
+  socket.on(event, fn);
+  events.addEventListener(event, (e) => fn(...(e as CustomEvent<T>).detail));
+}
 const ink = new Ink();
 let current: View | null = null;
 let offset = 0;
@@ -108,6 +114,7 @@ window.addEventListener("partyPop", () => {
   setTimeout(() => beep(820), 55);
 });
 const act = (kind: string, value?: unknown) => {
+  if (practiceGame) return practiceGame.send(kind, value);
   if (socket.connected) socket.emit("action", kind, value, current?.turn);
 };
 const sendInk = (op: Op) => act("ink", op);
@@ -173,7 +180,39 @@ function App() {
     socket.connect?.();
     socket.emit("join", { name, look, code: id, key: token });
   }
+  const [levels, levelsSet] = useState([0, 1, 2]),
+    [count, countSet] = useState(1),
+    [rounds, roundsSet] = useState(1);
+  async function startPractice() {
+    B(true);
+    try {
+      const { practice } = await import("./bots");
+      const nickname = name.trim() || "Player";
+      if (nickname.replace(/[^\p{L}\p{N} _!.-]/gu, "").trim().length < 2) {
+        M("");
+        notice("Choose a nickname with at least two characters");
+        return;
+      }
+      if (name.trim()) localStorage.nickname = nickname;
+      practiceGame = practice(
+        nickname,
+        look,
+        levels.slice(0, count),
+        rounds,
+        (event, ...detail) =>
+          events.dispatchEvent(new CustomEvent(event, { detail })),
+      );
+      M("");
+    } catch (err) {
+      M("");
+      notice(err instanceof Error ? err.message : "Could not start bot match");
+    } finally {
+      B(false);
+    }
+  }
   function home(msg = "") {
+    practiceGame?.stop();
+    practiceGame = undefined;
     sessionStorage.removeItem("last");
     participated.current = false;
     setShowThanks(false);
@@ -192,7 +231,7 @@ function App() {
     if (msg) notice(msg);
   }
   useEffect(() => {
-    socket.on("connect", () => {
+    listen("connect", () => {
       if (current)
         socket.emit("join", {
           name: localStorage.nickname,
@@ -201,18 +240,18 @@ function App() {
           code: current.code,
         });
     });
-    socket.on("connect_error", () => {
+    listen("connect_error", () => {
       if (!current) {
         socket.disconnect();
         B(false);
         notice("Cannot reach the game server");
       } else O(true);
     });
-    socket.on("disconnect", () => {
+    listen("disconnect", () => {
       if (current) O(true);
     });
-    socket.on("removed", home);
-    socket.on("notice", (msg: string) => {
+    listen("removed", home);
+    listen("notice", (msg: string) => {
       if (msg === "Removed by room vote.") return home(msg);
       if (
         current &&
@@ -225,7 +264,7 @@ function App() {
         notice(msg);
       }
     });
-    socket.on("view", (view: View) => {
+    listen("view", (view: View) => {
       if (view.turn !== current?.turn) ink.reset();
       if (
         view.phase !== current?.phase ||
@@ -234,7 +273,8 @@ function App() {
         beep();
       else if (view.hits[view.me] && !current?.hits[view.me]) beep(900);
       if (view.phase === "lobby") G([]);
-      if (!current) history.replaceState({}, "", "/room/" + view.code);
+      if (!current && view.code)
+        history.replaceState({}, "", "/room/" + view.code);
       if (view.phase === "lobby" || view.phase === "starting")
         participated.current = false;
       if (view.phase === "draw" || view.phase === "pick")
@@ -256,20 +296,20 @@ function App() {
       O(false);
       B(false);
     });
-    socket.on("op", (turn: number, op: Op) => {
+    listen("op", (turn: number, op: Op) => {
       if (current?.turn === turn) ink.add(op);
     });
-    socket.on("history", (turn: number, ops: Op[]) => {
+    listen("history", (turn: number, ops: Op[]) => {
       if (current?.turn === turn) {
         ink.reset(ops);
         V({ ...current });
       }
     });
-    socket.on("gallery", G);
+    listen("gallery", G);
     if (invite && name && sessionStorage.last === invite) enter(invite);
   }, []);
   useEffect(() => {
-    if (v) sessionStorage.last = v.code;
+    if (v?.code) sessionStorage.last = v.code;
     else if (!invite) sessionStorage.removeItem("last");
   }, [v?.code]);
   function edit(i: number, n: number) {
@@ -302,7 +342,7 @@ function App() {
               How to play
             </button>
           )}
-          {v && (
+          {v?.code && (
             <div className="roomShare" role="group" aria-label="Room sharing">
               <strong>{room}</strong>
               <button
@@ -419,6 +459,17 @@ function App() {
                 {join ? <ChevronLeft /> : <Users />}
                 {join ? "Back" : "Join room"}
               </button>
+              {!join && (
+                <button
+                  disabled={busy}
+                  type="button"
+                  className="botEntry"
+                  onClick={() => M("bots")}
+                >
+                  <Users />
+                  Home Alone? <small>Play with bots</small>
+                </button>
+              )}
             </form>
           </section>
           <button className="plain studio" onClick={() => S(true)}>
@@ -440,7 +491,7 @@ function App() {
           rel="noopener noreferrer"
         >
           <Coffee />
-          Ek chai toh pila de, bhai!
+          Ek chai ho jaye?
         </a>
       )}
       {showThanks && (
@@ -478,6 +529,81 @@ function App() {
           >
             Leave
           </button>
+        </Modal>
+      )}
+      {modal === "bots" && (
+        <Modal
+          close={() => {
+            if (!busy) M("");
+          }}
+        >
+          <div className="botSetup">
+            <h2>Home Alone?</h2>
+            <p>
+              You’re the host. Play a private match on this device with
+              simulated guesses and hand-drawn clues.
+            </p>
+            <div className="row">
+              {[1, 2, 3].map((n) => (
+                <button
+                  key={n}
+                  aria-pressed={n === count}
+                  onClick={() => countSet(n)}
+                >
+                  {n} {n === 1 ? "bot" : "bots"}
+                </button>
+              ))}
+            </div>
+            {levels.slice(0, count).map((level, i) => (
+              <label key={i}>
+                <Buddy
+                  look={
+                    [
+                      [2, 0, 1, 1],
+                      [3, 1, 2, 2],
+                      [1, 0, 3, 0],
+                    ][i]
+                  }
+                />
+                {["Nib", "Doodle", "Smudge"][i]}
+                <select
+                  aria-label={"Bot " + (i + 1) + " knowledge"}
+                  value={level}
+                  onChange={(e) =>
+                    levelsSet(
+                      levels.map((v, j) =>
+                        i === j ? Number(e.target.value) : v,
+                      ),
+                    )
+                  }
+                >
+                  {["Normal", "Mid", "High"].map((s, j) => (
+                    <option value={j} key={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            <label>
+              Rounds
+              <select
+                value={rounds}
+                onChange={(e) => roundsSet(+e.target.value)}
+              >
+                {[1, 2, 3].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              disabled={busy}
+              className="yellow big"
+              onClick={startPractice}
+            >
+              {busy ? "Loading…" : "Start bot match"}
+            </button>
+          </div>
         </Modal>
       )}
       {modal === "help" && (
@@ -862,7 +988,7 @@ function Character({
   const reaction = player.reaction;
   const mood = reaction && reaction.until > now ? reaction.name : undefined;
   const avatar = <Buddy look={player.look} mood={mood} />;
-  if (!own && current?.phase === "end") return avatar;
+  if (!own && (player.bot || current?.phase === "end")) return avatar;
   if (!own)
     return (
       <button
@@ -1061,7 +1187,10 @@ function Game({
             )}
           </span>
           <div className="info">
-            <b>{p.name}</b>
+            <b title={p.bot ? "Bot · " + p.bot : p.name}>
+              {p.name}
+              {p.bot && <em> · {p.bot}</em>}
+            </b>
             <small>
               {p.away
                 ? "Offline · " +
@@ -1074,7 +1203,7 @@ function Game({
                   ? p.id === v.host
                     ? "Host"
                     : "Ready"
-                  : p.score + " pts"}
+                  : p.score + " pts" + (p.bot ? " · Bot" : "")}
             </small>
           </div>
           {p.id === v.creator && <Gear aria-label="Room creator" />}

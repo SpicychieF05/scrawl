@@ -31,6 +31,10 @@ npm run cf:deploy
 
 Open [Scrawl](https://scrawl-cm.pages.dev) and create a room. The Pages address forwards to the Worker, so ordinary updates need no separate Pages deployment. See the [Pages guide](domain/README.md) for binding changes. For local Cloudflare testing use `npm run cf:dev`.
 
+## Home Alone?
+
+Choose **Home Alone?** below Join room for a private match against one to three bots. Pick Normal, Mid or High for each opponent. Higher levels guess sooner and more accurately. Each round gives everyone one drawing turn. Bots draw from 16 step-by-step sketches and simulate guesses from the answer, elapsed time and drawing progress. There is no image recognition or external AI service. You are the only host. Refreshing the tab ends the match.
+
 ## Room safety and controls
 
 - Hold right-click on another avatar for 800 ms, or long-press on touch. Repeat to withdraw. Each vote lasts 60 seconds. At least three players must be online.

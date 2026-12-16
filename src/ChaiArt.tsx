@@ -17,7 +17,7 @@ export function ChaiArt({
     const id = setTimeout(() => S(false), 820);
     return () => clearTimeout(id);
   }, [amount]);
-  const party = amount === 5000 && !thanks;
+  const party = amount >= 500 && !thanks;
   useEffect(() => {
     if (party) {
       const id = setTimeout(

@@ -1,4 +1,12 @@
-import { randomInt, randomUUID } from "node:crypto";
+// Shared by the Worker, Node and private in-browser matches.
+function randomInt(max: number) {
+  const limit = 2 ** 32 - (2 ** 32 % max);
+  let n: number;
+  do {
+    n = crypto.getRandomValues(new Uint32Array(1))[0];
+  } while (n >= limit);
+  return n % max;
+}
 export interface Peer {
   emit(event: string, ...args: unknown[]): void;
   disconnect(): void;
@@ -192,7 +200,7 @@ export class Room {
         i++
       )
         name = base.slice(0, 13) + " " + i;
-      p = { id: randomUUID(), name, look, score: 0, hits: 0, away: 0 };
+      p = { id: crypto.randomUUID(), name, look, score: 0, hits: 0, away: 0 };
       this.players.push(p);
       this.keys.set(key, p.id);
       this.creator ||= p.id;

@@ -56,6 +56,7 @@ export type Op = {
 export const expressions = ["Angry", "Crying", "Vomiting", "Confused"] as const;
 export type Expression = (typeof expressions)[number];
 export type Player = {
+  bot?: string;
   reaction?: { name: Expression; until: number };
   id: string;
   name: string;

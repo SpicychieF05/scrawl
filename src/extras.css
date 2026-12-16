@@ -622,3 +622,102 @@ button.kickTarget {
 .calm .string {
   display: none;
 }
+
+.toolbar .palette .selected {
+  border-radius: 50%;
+  scale: calc(var(--dock, 1) * 1.12);
+  z-index: 2;
+  position: relative;
+  transform: none;
+  clip-path: none;
+}
+.toolbar .palette .selected::before {
+  border-radius: 50%;
+}
+@media (hover: hover) and (pointer: fine) {
+  .app canvas[data-tool="pen"] {
+    cursor:
+      url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%3E%3Cg%20stroke%3D%22%23292040%22%20stroke-width%3D%221.7%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23644cba%22%20d%3D%22M9%2016L22%203Q26%20-1%2030%204Q33%207%2029%2010L16%2023Z%22%2F%3E%3Cpath%20fill%3D%22%23ffdb55%22%20d%3D%22M10%2015L17%2022L1%2031L5%2020Z%22%2F%3E%3Cpath%20d%3D%22M2%2030L10%2022M19%206L26%2013%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2222%22%20r%3D%221.6%22%20fill%3D%22%23292040%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")
+        1 30,
+      crosshair !important;
+  }
+  .app canvas[data-tool="paintball"] {
+    cursor:
+      url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%3E%3Cg%20stroke%3D%22%23292040%22%20stroke-width%3D%221.7%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23ff7694%22%20d%3D%22M3%2029L7%2019L3%2014L11%2015L11%207L17%2013L24%209L22%2016L30%2021L20%2022L21%2029L14%2024Z%22%2F%3E%3Ccircle%20cx%3D%2225%22%20cy%3D%224%22%20r%3D%223%22%20fill%3D%22%23ffda55%22%2F%3E%3Ccircle%20cx%3D%223%22%20cy%3D%226%22%20r%3D%222%22%20fill%3D%22%23ff7694%22%2F%3E%3Cpath%20d%3D%22M1%2031L6%2026%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")
+        1 30,
+      crosshair !important;
+  }
+}
+.botEntry {
+  background: var(--soft);
+  font-size: 17px;
+  padding: 9px 12px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.botEntry small {
+  font-size: 13px;
+  color: var(--pop);
+}
+.botSetup p {
+  font-size: 15px;
+}
+.botSetup .row {
+  gap: 6px;
+}
+.botSetup .row button {
+  font-size: 16px;
+  flex: 1;
+  padding: 9px 3px;
+}
+.botSetup [aria-pressed="true"] {
+  background: #ffdb55;
+  color: #292040;
+}
+.botSetup label {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 16px 0;
+  font-size: 17px;
+}
+.botSetup label .buddy {
+  width: 50px;
+}
+.botSetup select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--soft);
+  padding: 7px 11px;
+  margin-left: auto;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+}
+.botSetup .big {
+  width: 100%;
+}
+
+@media (max-width: 720px) {
+  .app:has(.home) .chaiLink {
+    position: relative;
+    bottom: auto;
+    right: auto;
+    order: 1;
+    margin: 10px auto 15px;
+  }
+  .app:has(.home) footer {
+    order: 2;
+    padding-bottom: 15px;
+  }
+  .app:has(.home) .studio {
+    margin-top: 19px;
+  }
+  .app:has(.home) .home {
+    padding-bottom: 0;
+  }
+}
+.info b em {
+  font-size: 11px;
+  color: var(--pop);
+  font-style: normal;
+}

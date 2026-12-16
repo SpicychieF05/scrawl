@@ -9,6 +9,13 @@ const chapters = [
     "The host sets rounds, seats, drawing time and word-choice time. Start with 2–10 players.",
   ],
   [
+    "Home Alone?",
+    "Play with bots",
+    "Choose Home Alone? below Join room. Add one to three bots and set each to Normal, Mid or High. You’re the only host.",
+    "Draw first, then guess each bot’s sketch. Higher levels guess sooner and more accurately. Guesses are simulated from the answer and drawing progress.",
+    "Your match runs in this tab. Refreshing or leaving ends it.",
+  ],
+  [
     "Word packs",
     "Set the challenge",
     "Open Custom words & topics in the lobby. Choose packs such as Fruits or Tech, or leave everything off for a mix.",
@@ -115,10 +122,7 @@ export function Footer() {
   return (
     <footer>
       The owner of this site is not responsible for any user-generated content
-      (drawings, messages, usernames).{" "}
-      <a href="/privacy" target="_blank" rel="noopener">
-        Privacy
-      </a>
+      (drawings, messages, usernames). <a href="/privacy">Privacy</a>
     </footer>
   );
 }

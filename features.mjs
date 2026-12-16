@@ -27,11 +27,14 @@ try {
     await snap("guide");
     await p.keyboard.press("Escape");
     await p.goto(base + "/support");
-    await p.getByLabel("Amount", { exact: true }).fill("5000");
+    await p.getByLabel("Amount", { exact: true }).fill("499");
+    await p.waitForTimeout(120);
+    assert.equal(await p.locator(".blaster").count(), 0);
+    await p.getByLabel("Amount", { exact: true }).fill("500");
     await p.locator(".blaster").waitFor();
     await p.waitForTimeout(800);
     await snap("burst");
-    await p.getByText("Create Instagram post").click();
+    await p.getByText("Share on Insta").click();
     await p.locator(".shareCard img").waitFor();
     assert.equal(
       await p.locator(".shareCard img").evaluate((i) => i.naturalWidth),

@@ -244,7 +244,7 @@ export function Share({
   return (
     <>
       <button onClick={() => Show(true)}>
-        {players ? "Share match" : "Create Instagram post"}
+        {players ? "Share match" : "Share on Insta"}
       </button>
       {show && (
         <dialog

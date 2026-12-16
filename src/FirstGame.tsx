@@ -82,7 +82,7 @@ export function FirstGame({
           rel="noopener noreferrer"
         >
           <Coffee size={21} />
-          Ek chai toh pila de, bhai!
+          Ek chai ho jaye?
         </a>
         <small>Scrawl is free to play. Chai is optional.</small>
       </div>

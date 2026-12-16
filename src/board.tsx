@@ -551,7 +551,11 @@ export const Board = memo(function Board({
             const nodes = Array.from(
               bar.querySelectorAll<HTMLElement>("button[title],.picker"),
             );
+            const group = (el: Element) =>
+              el.closest(".sizes,.palette,.toolbar > .row");
+            const active = group(e.target as Element);
             const scales = nodes.map((b) => {
+              if (!active || group(b) !== active) return 0;
               const rect = b.getBoundingClientRect();
               return Math.max(
                 0,
