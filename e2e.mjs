@@ -14,13 +14,60 @@ try {
     [1536, 730],
     [375, 812],
   ]) {
-    const solo = await browser.newPage({ viewport: { width, height } });
+    const solo = await browser.newPage({
+      viewport: { width, height },
+      hasTouch: width === 375,
+    });
     await solo.goto(process.env.BASE_URL || "http://127.0.0.1:4173");
     await solo.getByText("Solo studio", { exact: true }).click();
     await snap(solo, width === 375 ? "phoneSolo" : "desktopSolo");
     const box = await solo.locator("canvas").boundingBox();
     console.log("Solo dimensions", box);
     assert(box.width > width * 0.55 && box.height > height * 0.44);
+
+    const canvas = solo.locator("canvas");
+    const x = box.x + box.width * 0.35,
+      y = box.y + box.height * 0.6;
+    const blank = await canvas.evaluate((c) => c.toDataURL());
+    if (width === 375) {
+      const cd = await solo.context().newCDPSession(solo);
+      const pinch = (type, r) =>
+        cd.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: r
+            ? [
+                { x: x - r, y, id: 1 },
+                { x: x + r, y, id: 2 },
+              ]
+            : [],
+        });
+      await pinch("touchStart", 24);
+      await pinch("touchMove", 50);
+      await pinch("touchEnd", 0);
+    } else {
+      await solo.mouse.move(x, y);
+      await solo.mouse.wheel(0, -300);
+    }
+    await solo.locator(".zoomReset").waitFor({ timeout: 4000 });
+    const after = await canvas.boundingBox();
+    assert(after.width > box.width * 1.5);
+    assert(Math.abs(after.x + after.width * 0.35 - x) < 3);
+    assert(Math.abs(after.y + after.height * 0.6 - y) < 3);
+    assert(
+      blank === (await canvas.evaluate((c) => c.toDataURL())),
+      "gesture drew ink",
+    );
+    if (width === 375) await solo.touchscreen.tap(x, y);
+    else await solo.mouse.click(x, y);
+    assert(
+      await canvas.evaluate(
+        (c) =>
+          c.getContext("2d").getImageData(280, Math.floor(c.height * 0.6), 1, 1)
+            .data[0] < 100,
+      ),
+    );
+    await solo.locator(".zoomReset").click();
+    assert(Math.abs((await canvas.boundingBox()).width - box.width) < 1);
     await solo.close();
   }
   const users = [];
@@ -67,6 +114,12 @@ try {
   await b.getByText("Fruits", { exact: true }).waitFor();
   await a.locator("summary").click();
   await a.locator('[aria-label="Room creator"]').waitFor();
+
+  await a.locator(".reactButton").click({ delay: 550 });
+  await a.locator(".expressions").waitFor();
+  await snap(a, "reactions");
+  await a.getByRole("button", { name: "Angry", exact: true }).click();
+  await b.locator('[data-mood="Angry"]').waitFor();
   await snap(c, "mobileLobby");
   await snap(a, "lobby");
   await a.getByText("Start game").click();
@@ -180,7 +233,8 @@ try {
     await guess(first, word);
     await first.getByText("Artist chat").waitFor();
     await first.locator(".feed .correct").waitFor();
-    await first.locator(".hat").waitFor();
+    await first.locator(".gold").waitFor();
+    if (artist === a) await snap(first, "gold");
     await guess(first, "private note");
     await artist
       .getByText("private note", { exact: false })

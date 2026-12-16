@@ -234,7 +234,7 @@ export function Board({
   const [tool, T] = useState<Op["tool"]>("pen"),
     [color, C] = useState<Op["color"]>(0),
     [custom, setCustom] = useState("#843af4"),
-    [size, S] = useState(1);
+    [size, S] = useState(2);
   const pending = useRef<Op | null>(null);
   const ref = useRef<HTMLCanvasElement>(null);
   const emit = useRef(send);
@@ -300,16 +300,146 @@ export function Board({
       } else if (!e.ctrlKey && !e.metaKey) {
         if ("pbnaegm".includes(k)) select(tools["pbnaegm".indexOf(k)][0]);
         if (k === "[" || k === "]")
-          S(Math.max(0, Math.min(4, size + (k === "]" ? 1 : -1))));
+          S(
+            Math.max(
+              0,
+              Math.min(sizes.length - 1, size + (k === "]" ? 1 : -1)),
+            ),
+          );
         if (/^[1-9]$/.test(k)) C(+k - 1);
       }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
+
+  const [zoom, Z] = useState(1);
+  const view = useRef({ x: 0, y: 0, z: 1 });
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const touching = useRef<PointerEvent<HTMLCanvasElement> | null>(null);
+  const delayed = useRef(0);
+  const pinching = useRef(false);
+  const pan = useRef<{ x: number; y: number } | null>(null);
+  function moveView(z: number, x: number, y: number, dx = 0, dy = 0) {
+    const canvas = ref.current!;
+    const rect = canvas.parentElement!.getBoundingClientRect();
+    const old = view.current;
+    z = Math.min(10, Math.max(1, z));
+    const ratio = z / old.z;
+    const clamp = (value: number, length: number) =>
+      Math.max(length * (1 - z), Math.min(0, value));
+    x -= rect.left;
+    y -= rect.top;
+    const tx = clamp(x - (x - old.x) * ratio + dx, rect.width);
+    const ty = clamp(y - (y - old.y) * ratio + dy, rect.height);
+    view.current = { x: tx, y: ty, z };
+    canvas.style.transform =
+      "translate(" + tx + "px," + ty + "px) scale(" + z + ")";
+    Z(z);
+  }
+  useEffect(() => {
+    if (!send) return;
+    const el = ref.current!;
+    function wheel(e: WheelEvent) {
+      e.preventDefault();
+      if (pending.current || fingers.current.size) return;
+      const delta = e.deltaY * (e.deltaMode ? 16 : 1);
+      moveView(
+        view.current.z * Math.exp(-delta * 0.0025),
+        e.clientX,
+        e.clientY,
+      );
+    }
+    el.addEventListener("wheel", wheel, { passive: false });
+    const observer = new ResizeObserver(() => moveView(1, 0, 0));
+    observer.observe(el.parentElement!);
+    return () => {
+      clearTimeout(delayed.current);
+      observer.disconnect();
+      el.removeEventListener("wheel", wheel);
+    };
+  }, [!!send]);
+  function beginTouch() {
+    clearTimeout(delayed.current);
+    const e = touching.current;
+    touching.current = null;
+    if (e) pointer(e);
+  }
+  function start(e: PointerEvent<HTMLCanvasElement>) {
+    if (!send) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const pt = { x: e.clientX, y: e.clientY };
+    if (e.pointerType !== "touch") {
+      if (e.button === 1 || e.button === 2) {
+        e.preventDefault();
+        pan.current = pt;
+      } else pointer(e);
+      return;
+    }
+    fingers.current.set(e.pointerId, pt);
+    if (fingers.current.size > 1) {
+      pinching.current = true;
+      touching.current = null;
+      clearTimeout(delayed.current);
+      if (hold.current !== null) {
+        clearTimeout(hold.current);
+        hold.current = null;
+        pending.current = null;
+      }
+      flush(true);
+      return;
+    }
+    touching.current = e;
+    if (tool === "eraser") delayed.current = window.setTimeout(beginTouch, 110);
+  }
+  function move(e: PointerEvent<HTMLCanvasElement>) {
+    const pt = { x: e.clientX, y: e.clientY };
+    if (pan.current) {
+      const prev = pan.current;
+      pan.current = pt;
+      moveView(view.current.z, 0, 0, pt.x - prev.x, pt.y - prev.y);
+      return;
+    }
+    const touches = fingers.current;
+    const prev = touches.get(e.pointerId);
+    if (prev) {
+      touches.set(e.pointerId, pt);
+      if (pinching.current) {
+        if (touches.size === 2) {
+          const other = [...touches.values()].find((p) => p !== pt)!;
+          const distance = (p: typeof pt) =>
+            Math.max(1, Math.hypot(p.x - other.x, p.y - other.y));
+          moveView(
+            (view.current.z * distance(pt)) / distance(prev),
+            (prev.x + other.x) / 2,
+            (prev.y + other.y) / 2,
+            (pt.x - prev.x) / 2,
+            (pt.y - prev.y) / 2,
+          );
+        }
+        return;
+      }
+      const first = touching.current;
+      if (first && Math.hypot(pt.x - first.clientX, pt.y - first.clientY) < 4)
+        return;
+      beginTouch();
+    }
+    pointer(e);
+  }
+  function end(e: PointerEvent<HTMLCanvasElement>) {
+    if (e.type === "pointerup" && !pinching.current) beginTouch();
+    else {
+      touching.current = null;
+      clearTimeout(delayed.current);
+    }
+    fingers.current.delete(e.pointerId);
+    if (!fingers.current.size) pinching.current = false;
+    pan.current = null;
+    flush(true);
+  }
   function pointer(e: PointerEvent<HTMLCanvasElement>) {
     if (!send || !e.isPrimary) return;
-    const b = e.currentTarget.getBoundingClientRect();
+    const b = ref.current!.getBoundingClientRect();
     const height = ink.ops.length
       ? ink.height
       : Math.max(240, Math.min(1600, Math.round((800 * b.height) / b.width)));
@@ -330,7 +460,6 @@ export function Board({
     ];
     if (e.type === "pointerdown") {
       if (e.button !== 0) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
       const op = {
         height,
         tool,
@@ -379,17 +508,30 @@ export function Board({
   }
   return (
     <div className="board">
-      <canvas
-        ref={ref}
-        width="800"
-        height="600"
-        aria-label="Drawing canvas"
-        style={{ cursor: send ? "crosshair" : "default" }}
-        onPointerDown={pointer}
-        onPointerMove={pointer}
-        onContextMenu={(e) => e.preventDefault()}
-        onLostPointerCapture={() => flush(true)}
-      />
+      <div className={send ? "zoomFrame" : "unzoomed"}>
+        <canvas
+          ref={ref}
+          width="800"
+          height="600"
+          aria-label="Drawing canvas"
+          style={{ cursor: send ? "crosshair" : "default" }}
+          onPointerDown={start}
+          onPointerMove={move}
+          onPointerUp={end}
+          onPointerCancel={end}
+          onContextMenu={(e) => e.preventDefault()}
+          onLostPointerCapture={end}
+        />
+        {send && zoom > 1 && (
+          <button
+            className="zoomReset"
+            title="Reset zoom"
+            onClick={() => moveView(1, 0, 0)}
+          >
+            {Math.round(zoom * 100)}% · Reset
+          </button>
+        )}
+      </div>
       {send && (
         <div className="toolbar">
           <div className="row">

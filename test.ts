@@ -176,3 +176,35 @@ test("validates custom hex and canvas bounds", () => {
   assert.equal(r.ops.length, 1);
   assert.equal(r.ops[0].color, op.color);
 });
+
+test("finished standings survive departures and late arrivals", () => {
+  const {
+    r,
+    players: [a, b, c],
+    views,
+    add,
+  } = fixture();
+  a.score = 500;
+  b.score = 100;
+  r.finish();
+  r.remove(a.id);
+  r.remove(b.id);
+  add(4);
+  assert.equal(r.lastStanding, "");
+  assert.equal(views[2].players.length, 3);
+  assert.equal(views[2].players[0].id, a.id);
+  assert.equal(views[2].players[0].score, 500);
+  r.reset();
+  assert.equal(views[2].players[0].id, c.id);
+});
+test("lobby and countdown exits award no win", () => {
+  const {
+    r,
+    players: [a, b],
+  } = fixture();
+  r.remove(a.id);
+  r.set("starting", 3000);
+  r.remove(b.id);
+  assert.equal(r.phase, "lobby");
+  assert.equal(r.lastStanding, "");
+});

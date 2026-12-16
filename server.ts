@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { attachGame } from "./multiplayer.ts";
 const app = express();
 app.use(express.static("dist"));
-app.get("/room/:code", (_, res) =>
+app.get(["/support", "/room/:code"], (_, res) =>
   res.sendFile("index.html", { root: "dist" }),
 );
 const http = createServer(app);

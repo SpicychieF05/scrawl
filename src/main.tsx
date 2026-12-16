@@ -9,6 +9,7 @@ import {
 } from "react";
 import { io } from "socket.io-client";
 import {
+  Coffee,
   CircleHelp,
   MessageCircle,
   Volume2,
@@ -40,7 +41,10 @@ import {
 import "@fontsource/lilita-one/latin-400.css";
 import "@fontsource-variable/nunito/index.css";
 import "./style.css";
+import "./support.css";
 import {
+  type Player,
+  expressions,
   type View,
   type Op,
   type Art,
@@ -367,6 +371,12 @@ function App() {
             <ChevronRight />
           </button>
         </main>
+      )}
+      {!v && !solo && !join && (
+        <a className="chaiLink" href="/support">
+          <Coffee />
+          Ek chai toh pila de, bhai!
+        </a>
       )}
       {solo && (
         <main className="solo paper">
@@ -749,6 +759,72 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
     </section>
   );
 }
+function Character({
+  player,
+  own,
+  now,
+}: {
+  player: Player;
+  own: boolean;
+  now: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const timer = useRef(0);
+  function cancel() {
+    clearTimeout(timer.current);
+  }
+  useEffect(() => cancel, []);
+  const reaction = player.reaction;
+  const mood = reaction && reaction.until > now ? reaction.name : undefined;
+  const avatar = <Buddy look={player.look} mood={mood} />;
+  if (!own) return avatar;
+  return (
+    <>
+      <button
+        className="plain reactButton"
+        aria-label="Choose expression"
+        title="Hold to react"
+        onContextMenu={(e) => e.preventDefault()}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          cancel();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          timer.current = window.setTimeout(() => setOpen(true), 450);
+        }}
+        onPointerUp={cancel}
+        onLostPointerCapture={cancel}
+        onPointerCancel={cancel}
+        onClick={(e) => {
+          if (!e.detail) setOpen(true);
+        }}
+      >
+        {avatar}
+      </button>
+      {open &&
+        createPortal(
+          <Modal close={() => setOpen(false)}>
+            <h2>React</h2>
+            <div className="expressions">
+              {expressions.map((name) => (
+                <button
+                  key={name}
+                  aria-label={name}
+                  onClick={() => {
+                    act("expression", name);
+                    setOpen(false);
+                  }}
+                >
+                  <Buddy look={player.look} mood={name} />
+                  {name}
+                </button>
+              ))}
+            </div>
+          </Modal>,
+          document.querySelector(".app")!,
+        )}
+    </>
+  );
+}
 function Game({
   v,
   copy,
@@ -775,25 +851,56 @@ function Game({
   );
   const leader = players[0]?.score > 0 ? players[0].id : "";
   const prev = useRef({ id: "", order: [] as string[] });
-  const hat = useRef<SVGSVGElement>(null);
-  useEffect(() => {
+  const gold = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = gold.current;
     if (
-      leader &&
+      el &&
       prev.current.id !== leader &&
       !matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
-      const y = Math.max(0, prev.current.order.indexOf(leader)) * 54;
-      hat.current?.animate(
+      const step = el.parentElement!.offsetHeight;
+      const distance = Math.max(1, prev.current.order.indexOf(leader)) * step;
+      el.animate(
         [
-          { transform: "translate(0," + y + "px) rotate(-25deg) scale(.6)" },
-          { transform: "translate(24px,-15px) rotate(18deg)" },
-          { transform: "rotate(-10deg)" },
+          { transform: "translateY(0)", opacity: 0 },
+          {
+            transform: "translateY(" + distance + "px)",
+            opacity: 0.92,
+            offset: 0.36,
+          },
+          { transform: "translateY(0)", opacity: 1 },
         ],
-        { duration: 580, easing: "ease-out" },
+        { duration: 640, easing: "ease-in-out" },
       );
+      const rows =
+        el.parentElement!.parentElement!.querySelectorAll<HTMLElement>(
+          ".player",
+        );
+      players.forEach((p, i) => {
+        const old = prev.current.order.indexOf(p.id);
+        if (old < 0 || old === i) return;
+        for (const child of rows[i].children)
+          if (!child.classList.contains("gold"))
+            child.animate(
+              [
+                { transform: "translateY(" + (old - i) * step + "px)" },
+                { transform: "translateY(0)" },
+              ],
+              {
+                duration: 410,
+                delay: 230,
+                fill: "backwards",
+                easing: "ease-out",
+              },
+            );
+      });
     }
     prev.current = { id: leader, order: players.map((p) => p.id) };
   }, [leader, v.players]);
+  const character = (p: Player) => (
+    <Character player={p} own={p.id === v.me} now={now + offset} />
+  );
   const scores = (
     <section className="paper scores">
       <h3>
@@ -806,26 +913,16 @@ function Game({
           className={"row player" + (v.me === p.id ? " mine" : "")}
           key={p.id}
         >
+          {leader === p.id && (
+            <span
+              ref={gold}
+              className="gold"
+              role="img"
+              aria-label="Score leader"
+            />
+          )}
           <small>{i + 1}</small>
-          <span className="portrait">
-            <Buddy look={p.look} />
-            {p.id === leader && (
-              <svg
-                className="hat"
-                ref={hat}
-                role="img"
-                aria-label="Score leader"
-                viewBox="0 0 50 34"
-                stroke="#292040"
-                strokeWidth="3"
-                fill="#ffd448"
-              >
-                <path d="M11 26L8 6Q25 0 42 6L39 26Z" />
-                <path fill="#ff796d" d="M11 18H39V26H11Z" />
-                <rect x="2" y="24" width="46" height="7" rx="3" />
-              </svg>
-            )}
-          </span>
+          <span className="portrait">{character(p)}</span>
           <div className="info">
             <b>{p.name}</b>
             <small>
@@ -877,7 +974,7 @@ function Game({
         <div className="podium">
           {players.slice(0, 3).map((p, i) => (
             <div key={p.id}>
-              <Buddy look={p.look} />
+              {character(p)}
               <b>{p.name}</b>
               <strong>
                 #{i + 1} · {p.score}
@@ -961,7 +1058,7 @@ function Game({
             <h1>{left || "Go!"}</h1>
           ) : v.phase === "pick" ? (
             <div className="center">
-              <Buddy look={drawer?.look || [0, 0, 0]} />
+              {drawer && character(drawer)}
               <h2>
                 {artist ? "Choose a word" : drawer?.name + " is choosing…"}
               </h2>
@@ -1013,4 +1110,8 @@ function Game({
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const root = createRoot(document.getElementById("root")!);
+if (location.pathname.replace(/\/$/, "") === "/support") {
+  document.title = "Support Scrawl · Chirantan Mallick";
+  import("./Support").then(({ Support }) => root.render(<Support />));
+} else root.render(<App />);

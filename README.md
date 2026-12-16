@@ -22,7 +22,11 @@ Create a room, share its link or six-character code, and set the round count, dr
 
 The host can set word-choice time from 5 to 60 seconds in the lobby. It defaults to 15 seconds. Select one or more topics in Custom words & topics for a themed game. Topic packs recycle when exhausted. Custom-only mode overrides the topic filters. Hints reveal at 40% and 70% for five or more letters, plus 85% for eight or more. Correct guesses earn 100–500 based on remaining time. The artist earns up to 300 for coverage and 200 for speed. Ties use correct guesses then join order. Votes do not affect scores.
 
-Correct guessers and the artist share a private conversation. Wrong guesses are red in the room chat. One-edit near misses are orange and correct answers green, both visible only to the sender. A gear marks the creator. The yellow top hat moves with the leaderboard. Chat is limited to five messages in three seconds per player.
+Correct guessers and the artist share a private conversation. Wrong guesses are red in the room chat. One-edit near misses are orange and correct answers green, both visible only to the sender. A gear marks the creator. Gold follows the score leader. Hold your own avatar for 450 ms to send an animated reaction to the room. Chat is limited to five messages in three seconds per player.
+
+During a match, the last player left wins after any disconnect grace periods expire. Departures after the game ends leave the final standings unchanged.
+
+Zoom up to 10× at the cursor with the mouse wheel, or pinch around a detail with two fingers. Pan with two fingers or a right or middle mouse drag. Reset returns to the full drawing. Use the 1 px size for fine lines. Zoom is local to the artist.
 
 Pen P, brush B, pencil N, paintball A, eraser E (drag to rub out pixels, hold for 480 ms to remove one stroke), bucket G, mirror M, size [ and ], colors 1–9, undo Ctrl/Cmd+Z. Clear can be undone. Summaries compress pauses for replay. Save individual drawings as PNG or take a highlight sheet of up to six favorite drawings from the final results before the host resets.
 
@@ -40,3 +44,9 @@ Rooms, messages and drawings live in memory. Restarting the server loses rooms. 
 
 Designed for trusted groups. Treat invitation links as private. The host can remove someone, but this is not a permanent ban. Before opening a public service, add server-wide traffic and storage limits and load-test large galleries on the target host. No persistent accounts, automated content moderation or multi-server coordination.
 
+
+## Support page
+
+Open /support or follow the chai button on the home screen. The UPI QR is generated in your browser. Name and message are optional and encoded in the transaction note. They are not stored by the game. Payment apps can modify or drop notes. The 60-second timer hides the QR and link in Scrawl. It cannot revoke a saved QR or a transfer opened in an external app. The thank-you is user-triggered and does not verify payment.
+
+Run node support-test.mjs against npm start to test the form, QR decoding and expiry in Chrome without sending money.

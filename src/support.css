@@ -1,0 +1,460 @@
+.chaiLink,
+.backGame,
+.otherWays a,
+.payApp,
+.signature {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-weight: 900;
+  text-decoration: none;
+  color: var(--ink);
+}
+.chaiLink,
+.backGame,
+.otherWays a,
+.payApp {
+  border: 2.5px solid var(--line);
+  background: var(--paper);
+  border-radius: 14px;
+  box-shadow: 0 3px var(--line);
+  padding: 10px 14px;
+  transition: transform 0.18s;
+}
+.chaiLink {
+  position: fixed;
+  right: 25px;
+  bottom: 24px;
+  transform: rotate(-2deg);
+  background: #ffdf68;
+  color: #292040;
+}
+.chaiLink:hover,
+.backGame:hover,
+.payApp:hover,
+.otherWays a:hover,
+.signature:hover {
+  transform: translateY(-2px);
+}
+.support .back {
+  background-size: 38px 38px;
+}
+.support header {
+  min-height: 80px;
+  padding: 17px 28px;
+}
+.chaiPage {
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  gap: clamp(48px, 6vw, 92px);
+  align-items: center;
+  width: min(1040px, 92vw);
+  margin: auto;
+  padding: 16px 0 50px;
+}
+.chaiPage article {
+  max-width: 500px;
+}
+.chaiPage h1,
+.chaiCard h2 {
+  text-align: left;
+  font-family: "Lilita One";
+  font-weight: 400;
+  margin: 0;
+}
+.chaiPage h1 {
+  font-size: clamp(34px, 3.5vw, 48px);
+  letter-spacing: -0.02em;
+}
+.chaiPage p {
+  font-size: 17px;
+  font-weight: 670;
+  line-height: 1.47;
+  margin: 15px 0;
+}
+.chaiPage strong {
+  font-weight: 950;
+}
+.signature {
+  margin-top: 3px;
+  gap: 10px;
+}
+.signature svg:first-child {
+  width: 42px;
+  height: 42px;
+  padding: 3px;
+  background: #242035;
+  border-radius: 12px;
+  transform: rotate(-5deg);
+}
+.otherWays {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+.otherWays a,
+.otherWays button {
+  font-size: 15px;
+  padding: 10px 13px;
+}
+.teaArt {
+  position: relative;
+  width: min(100%, 434px);
+  aspect-ratio: 440/176;
+  margin: 0 auto 12px;
+}
+.scene,
+.teaBuddy,
+.cup,
+.party {
+  position: absolute;
+}
+.scene,
+.party {
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.teaBuddy {
+  width: 37%;
+  bottom: 10%;
+  left: 31%;
+  transform-origin: bottom;
+  animation: chaiPop 0.45s ease-out;
+}
+.teaBuddy .buddy {
+  width: 100%;
+}
+.cup {
+  width: 19%;
+  bottom: 9%;
+  left: 49%;
+  transition: transform 0.25s;
+}
+.level1 .cup {
+  transform: translate(-38%, -24%) rotate(-13deg);
+}
+.level2 .teaBuddy {
+  transform: rotate(-6deg);
+}
+.level3 .cup {
+  transform: rotate(8deg);
+}
+.level4 .teaBuddy {
+  transform: translateY(-6%) rotate(8deg);
+}
+.scene * {
+  transition:
+    fill 0.35s,
+    color 0.35s;
+}
+.party i {
+  position: absolute;
+  width: 6px;
+  height: 13px;
+  transform: rotate(34deg);
+  animation: chaiRain 1s ease-out both;
+}
+.party i:nth-child(even) {
+  rotate: 90deg;
+}
+@keyframes chaiRain {
+  from {
+    opacity: 0;
+    transform: translateY(-50px) rotate(0);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(260deg);
+  }
+}
+@keyframes chaiPop {
+  0% {
+    scale: 0.93;
+  }
+  50% {
+    scale: 1.07;
+  }
+  100% {
+    scale: 1;
+  }
+}
+.chaiCard {
+  padding: clamp(22px, 2.4vw, 34px);
+  scroll-margin: 15px;
+  min-width: 0;
+}
+.chaiCard h2 {
+  font-size: 34px;
+}
+.chaiCard form,
+.scan,
+.gratitude {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.chaiCard fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.chaiCard label,
+.chaiCard legend {
+  font-size: 15px;
+  font-weight: 900;
+  padding: 0;
+}
+.chaiCard legend {
+  margin-bottom: 8px;
+}
+.chaiCard label > small {
+  float: right;
+}
+.chaiCard small {
+  font-weight: 700;
+  opacity: 0.85;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.treats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.treats button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 2px solid var(--edge);
+  box-shadow: none;
+  padding: 9px 3px;
+  line-height: 1.2;
+}
+.treats b {
+  font-weight: 950;
+  font-size: 21px;
+}
+.treats span {
+  font-size: 13px;
+  font-weight: 750;
+}
+.treats button[aria-pressed="true"] {
+  background: #e5daff;
+  color: #322054;
+  border-color: #5c3cbd;
+  box-shadow: inset 0 0 0 1px #5c3cbd;
+}
+.chaiCard label input:not([type="checkbox"]) {
+  height: 44px;
+  padding: 8px 12px;
+  margin: 5px 0 0;
+  font-size: 16px;
+  border: 2px solid var(--edge);
+  background: var(--paper);
+}
+.rupee {
+  display: block;
+  position: relative;
+}
+.rupee i {
+  position: absolute;
+  top: 9px;
+  left: 14px;
+  font-size: 19px;
+  font-style: normal;
+}
+.chaiCard .rupee input:not([type="checkbox"]) {
+  padding-left: 35px;
+  font-size: 19px;
+}
+.chaiCard .foot,
+.scan,
+.gratitude {
+  text-align: center;
+}
+.chaiCard .bad {
+  color: var(--pop);
+  font-weight: 900;
+}
+.chaiCard .timeOut {
+  font-size: 14px;
+  margin: 0;
+}
+.scan,
+.gratitude {
+  align-items: center;
+  animation: arrive 0.2s;
+}
+.scan {
+  gap: 10px;
+}
+.scan p,
+.gratitude p {
+  margin: 0;
+}
+.scan > svg {
+  width: min(250px, 100%);
+  height: auto;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: white;
+}
+.countdown {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.payApp {
+  background: #ffda50;
+  color: #292040;
+  font-size: 18px;
+  width: 100%;
+  min-height: 50px;
+}
+.scan .row {
+  gap: 22px;
+  margin: 8px 0;
+}
+.scan button {
+  font-size: 15px;
+}
+.scan .copyId {
+  color: var(--pop);
+  font-size: 16px;
+}
+.gratitude {
+  padding: 24px 0;
+  gap: 22px;
+}
+.gratitude h2 {
+  text-align: center;
+}
+@media (max-width: 849px) {
+  .chaiPage {
+    max-width: 490px;
+    grid-template-columns: 100%;
+    gap: 26px;
+    padding: 10px 0 40px;
+  }
+  .chaiPage article {
+    display: contents;
+  }
+  .teaArt {
+    order: 0;
+    max-width: 310px;
+    margin-bottom: -14px;
+  }
+  .chaiPage h1 {
+    order: 1;
+    text-align: center;
+    font-size: clamp(27px, 7.9vw, 39px);
+  }
+  .chaiCard {
+    order: 2;
+  }
+  .chaiPage article p,
+  .signature,
+  .otherWays {
+    order: 3;
+    margin: 0 6px;
+  }
+  .chaiPage article p {
+    margin-bottom: -10px;
+    font-size: 16px;
+  }
+  .signature,
+  .otherWays {
+    justify-content: center;
+  }
+  .support header {
+    padding: 12px 4vw;
+    min-height: 66px;
+  }
+  .support .backGame {
+    font-size: 14px;
+  }
+}
+@media (max-width: 720px), (max-height: 680px) {
+  .chaiLink {
+    position: relative;
+    margin: 14px 15px 24px auto;
+    right: auto;
+    bottom: auto;
+    font-size: 14px;
+  }
+}
+@media (max-width: 450px) {
+  .chaiCard {
+    padding: 19px 15px;
+  }
+  .chaiCard h2 {
+    font-size: 28px;
+  }
+  .treats {
+    gap: 7px;
+  }
+  .chaiCard .foot {
+    font-size: 12px;
+  }
+  .otherWays a,
+  .otherWays button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .chaiPage {
+    gap: 20px;
+  }
+  .scan .row {
+    gap: 12px;
+  }
+}
+
+@media (min-width: 850px) and (max-height: 820px) {
+  .support header {
+    min-height: 66px;
+    padding: 10px 24px;
+  }
+  .chaiPage {
+    padding: 10px 0 22px;
+  }
+  .chaiPage p {
+    font-size: 16px;
+    margin: 12px 0;
+  }
+  .chaiCard {
+    padding: 22px 27px;
+  }
+  .chaiCard form {
+    gap: 11px;
+  }
+  .teaArt {
+    width: min(100%, 385px);
+  }
+  .scan > svg {
+    width: min(228px, 100%);
+  }
+}
+@media (max-width: 720px), (max-height: 680px) {
+  .app:has(.chaiLink) .home {
+    padding-bottom: 5px;
+  }
+  .chaiLink {
+    position: sticky;
+    bottom: 12px;
+    z-index: 2;
+  }
+}
+@media (max-width: 720px) and (max-height: 740px) {
+  .chaiLink {
+    position: relative;
+    bottom: 0;
+  }
+}

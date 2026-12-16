@@ -20,7 +20,7 @@ export const palette = [
   "#ff941b",
   "#eb5827",
 ];
-export const sizes = [4, 8, 14, 24, 40];
+export const sizes = [1, 4, 8, 14, 24, 40];
 export const topics = [
   "Food",
   "Fruits",
@@ -53,7 +53,10 @@ export type Op = {
   start: boolean;
   t: number;
 };
+export const expressions = ["Angry", "Crying", "Vomiting", "Confused"] as const;
+export type Expression = (typeof expressions)[number];
 export type Player = {
+  reaction?: { name: Expression; until: number };
   id: string;
   name: string;
   look: number[];

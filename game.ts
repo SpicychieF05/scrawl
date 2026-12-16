@@ -52,6 +52,7 @@ export const customWords = (s: string) => [
 ];
 export class Room {
   players: Player[] = [];
+  finalScores: Player[] | null = null;
   sockets = new Map<string, Socket>();
   keys = new Map<string, string>();
   code: string;
@@ -139,7 +140,11 @@ export class Room {
       const drawing = me === this.drawer;
       const view: View = {
         code: this.code,
-        players: this.players,
+        players:
+          this.finalScores?.map((p) => ({
+            ...p,
+            reaction: this.players.find((live) => live.id === p.id)?.reaction,
+          })) ?? this.players,
         me,
         lastStanding: this.lastStanding,
         creator: this.creator,
@@ -219,6 +224,7 @@ export class Room {
     this.sync();
   }
   reset() {
+    this.finalScores = null;
     this.lastStanding = "";
     for (const p of this.players) {
       p.score = p.hits = 0;
@@ -369,6 +375,7 @@ export class Room {
   }
   finish() {
     if (this.phase === "summary" || this.phase === "draw") this.archive();
+    this.finalScores = this.players.map((p) => ({ ...p, away: 0 }));
     this.set("end");
     for (const s of this.sockets.values()) s.emit("gallery", this.gallery);
   }
@@ -385,6 +392,8 @@ export class Room {
         this.sockets.get(host.id)?.emit("notice", "You are now host");
       }
     }
+    if (this.phase === "starting" && this.online.length < 2)
+      return this.reset();
     if (this.active && this.players.length === 1 && this.online.length === 1) {
       this.lastStanding = this.players[0].id;
       return this.finish();
@@ -397,6 +406,8 @@ export class Room {
     for (const p of this.players)
       if (p.away && now - p.away >= 30000) this.remove(p.id);
     if (!this.active) return;
+    if (this.phase === "starting" && this.online.length < 2)
+      return this.reset();
     if (this.online.length < 2) {
       this.lone ||= now;
       if (now - this.lone >= 30000) {

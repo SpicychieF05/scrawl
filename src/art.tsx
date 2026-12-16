@@ -8,17 +8,25 @@ export const colors = [
   "#d5ef73",
   "#ded5fc",
 ];
-export function Buddy({ look: [c, e, h, kind = 0] }: { look: number[] }) {
+import type { Expression } from "./shared";
+export function Buddy({
+  look: [c, e, h, kind = 0],
+  mood,
+}: {
+  look: number[];
+  mood?: Expression;
+}) {
   return (
     <svg
       viewBox="0 0 220 206"
       className="buddy"
+      data-mood={mood}
       fill={colors[c]}
       stroke="#282041"
       strokeWidth="5"
       strokeLinejoin="round"
       strokeLinecap="round"
-      aria-label="Your character"
+      aria-label={mood || "Player character"}
     >
       <ellipse
         cx="110"
@@ -78,40 +86,116 @@ export function Buddy({ look: [c, e, h, kind = 0] }: { look: number[] }) {
         <ellipse cx="66" cy="124" rx="13" ry="7" />
         <ellipse cx="154" cy="124" rx="13" ry="7" />
       </g>
-      {[82, 138].map((x) => (
-        <g key={x} transform={"translate(" + x + " 104)"}>
-          {e === 1 ? (
-            <path d="M-10 1Q-1 -15 10 1" fill="none" />
-          ) : e === 2 ? (
-            <path
-              d="M0 11L-12 -2Q-16 -16 0 -9Q16 -16 12 -2Z"
-              fill="#fb4576"
-              strokeWidth="3"
-            />
-          ) : e === 3 ? (
-            <path d="M-9 -5L9 6M9 -5L-9 6" />
+      {mood ? (
+        <g strokeWidth="7">
+          {mood === "Angry" ? (
+            <>
+              <ellipse
+                fill="#ff554c"
+                opacity=".5"
+                stroke="none"
+                cx="110"
+                cy="108"
+                rx="56"
+                ry="34"
+              />
+              <path
+                d="M64 88L98 102M122 102L156 88M88 137Q110 119 132 137"
+                fill="none"
+              />
+              <path d="M84 104v8m52 -8v8" />
+              <path
+                className="flare"
+                d="M170 57q8 1 8 10m1 -24q0 10 -9 9m24 0q-9 1 -10 -9m0 24q1 -9 10 -10"
+                stroke="#f63541"
+                fill="none"
+              />
+            </>
+          ) : mood === "Crying" ? (
+            <>
+              <path
+                className="tears"
+                d="M78 107Q66 140 75 165M142 107Q154 140 145 165"
+                stroke="#22bfff"
+                strokeWidth="16"
+                fill="none"
+              />
+              <path
+                d="M62 102q16 11 32 0m32 0q16 11 32 0M66 91l24 -12m40 0l24 12"
+                fill="none"
+              />
+              <ellipse cx="110" cy="137" rx="16" ry="18" fill="#652446" />
+            </>
+          ) : mood === "Vomiting" ? (
+            <>
+              <path d="M66 89l26 13 -26 11m88 -24l-26 13 26 11" fill="none" />
+              <ellipse cx="110" cy="133" rx="26" ry="16" fill="#332048" />
+              <path
+                className="splash"
+                stroke="#419b39"
+                strokeWidth="4"
+                fill="#b4ea44"
+                d="M91 131Q109 121 129 131L139 173q26 13 1 17H80q-25 -8 4 -16Z"
+              />
+              <path d="M103 142l-2 17" stroke="#e7ff95" />
+            </>
           ) : (
             <>
-              <ellipse rx="7" ry="10" fill="#292240" />
-              <circle cx="-2" cy="-4" r="3" fill="white" stroke="none" />
+              <circle cx="81" cy="105" r="10" fill="white" />
+              <circle cx="140" cy="100" r="16" fill="white" />
+              <path d="M82 105h1m52 -2h1M95 133l12 -5 9 8 12 -6" fill="none" />
+              <text
+                className="puzzle"
+                x="162"
+                y="86"
+                fontSize="76"
+                fontWeight="900"
+                fill="#ffde51"
+                paintOrder="stroke"
+              >
+                ?
+              </text>
             </>
           )}
         </g>
-      ))}
-      {e === 4 ? (
-        <ellipse cx="110" cy="126" rx="6" ry="8" fill="#422344" />
       ) : (
         <>
-          <path
-            d="M94 120Q110 125 126 120Q124 143 109 142Q96 142 94 120"
-            fill="#32203e"
-            strokeWidth="4"
-          />
-          <path
-            d="M100 132Q109 127 120 133Q110 148 100 132"
-            fill="#ff8096"
-            stroke="none"
-          />
+          {[82, 138].map((x) => (
+            <g key={x} transform={"translate(" + x + " 104)"}>
+              {e === 1 ? (
+                <path d="M-10 1Q-1 -15 10 1" fill="none" />
+              ) : e === 2 ? (
+                <path
+                  d="M0 11L-12 -2Q-16 -16 0 -9Q16 -16 12 -2Z"
+                  fill="#fb4576"
+                  strokeWidth="3"
+                />
+              ) : e === 3 ? (
+                <path d="M-9 -5L9 6M9 -5L-9 6" />
+              ) : (
+                <>
+                  <ellipse rx="7" ry="10" fill="#292240" />
+                  <circle cx="-2" cy="-4" r="3" fill="white" stroke="none" />
+                </>
+              )}
+            </g>
+          ))}
+          {e === 4 ? (
+            <ellipse cx="110" cy="126" rx="6" ry="8" fill="#422344" />
+          ) : (
+            <>
+              <path
+                d="M94 120Q110 125 126 120Q124 143 109 142Q96 142 94 120"
+                fill="#32203e"
+                strokeWidth="4"
+              />
+              <path
+                d="M100 132Q109 127 120 133Q110 148 100 132"
+                fill="#ff8096"
+                stroke="none"
+              />
+            </>
+          )}
         </>
       )}
       <path

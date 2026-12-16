@@ -2,6 +2,7 @@ type HttpServer = Server["httpServer"];
 import { randomInt } from "node:crypto";
 import { Server } from "socket.io";
 import { Room, customWords } from "./game.ts";
+import { expressions } from "./src/shared.ts";
 import type { Player } from "./src/shared.ts";
 export function attachGame(http: HttpServer) {
   const io = new Server(http, {
@@ -88,6 +89,12 @@ export function attachGame(http: HttpServer) {
         room = undefined;
         player = undefined;
         s.emit("removed", "");
+        return;
+      }
+      if (kind === "expression" && expressions.includes(value)) {
+        if (p.reaction && p.reaction.until > now + 3000) return;
+        p.reaction = { name: value, until: now + 3500 };
+        r.sync();
         return;
       }
       if (kind === "chat" && typeof value === "string") {
