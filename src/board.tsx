@@ -14,6 +14,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { palette, sizes, type Op, type Art } from "./shared";
+import { drawing } from "./activity";
 export class Ink {
   ops: Op[] = [];
   canvas: HTMLCanvasElement | null = null;
@@ -486,6 +487,7 @@ export const Board = memo(function Board({
         }, 480);
         return;
       }
+      drawing(op);
       ink.add({ ...op, points: [...point] });
       pending.current = op;
       if (tool === "fill") flush(true);
@@ -498,6 +500,7 @@ export const Board = memo(function Board({
       if (hold.current !== null && d < (6 * 800) / b.width) return;
       if (o.tool === "paintball" && d < sizes[o.size] * 1.7 + 10) return;
       commitEraser();
+      drawing(o);
       ink.add({
         ...o,
         points: [...o.points.slice(-2), ...point],

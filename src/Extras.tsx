@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Buddy } from "./art";
+import { Choice } from "./Choice";
 const chapters = [
   [
     "Getting started",
@@ -75,17 +76,12 @@ export function Guide() {
           </button>
         ))}
       </nav>
-      <select
-        aria-label="Guide section"
-        value={index}
-        onChange={(e) => set(+e.target.value)}
-      >
-        {chapters.map(([name], i) => (
-          <option key={name} value={i}>
-            {name}
-          </option>
-        ))}
-      </select>
+      <Choice
+        label="Guide section"
+        items={chapters.map((c) => c[0])}
+        index={index}
+        change={set}
+      />
       <section>
         <Buddy look={[2, 0, 1, 1]} />
         <h3>{chapter[1]}</h3>
@@ -132,6 +128,10 @@ export function Privacy() {
       <article className="privacy paper">
         <a href="/">← Scrawl</a>
         <h1>Privacy</h1>
+        <p>
+          Scrawl is an independent drawing and guessing game inspired by
+          skribbl.io. It is not affiliated with or endorsed by skribbl.io.
+        </p>
         <h2>What other players see</h2>
         <p>
           Your nickname, character, drawings and room messages are shared with

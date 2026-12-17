@@ -10,7 +10,6 @@ import {
 import { CloudSocket } from "./cloud-socket";
 import { io } from "socket.io-client";
 import {
-  Coffee,
   CircleHelp,
   MessageCircle,
   Sun,
@@ -42,6 +41,11 @@ import "@fontsource-variable/nunito/index.css";
 import "./style.css";
 import "./support.css";
 import "./extras.css";
+import "./season.css";
+import { Choice } from "./Choice";
+import { drawing } from "./activity";
+import { SnowScene } from "./SnowScene";
+import chai from "./kullad.svg";
 import { Sound, Guide, Privacy, Footer } from "./Extras";
 import { Share } from "./Share";
 import { fromChaiButton } from "./genie";
@@ -77,7 +81,7 @@ let offset = 0;
 const invite =
   location.pathname.match(/^\/room\/([A-Z0-9]{6})/i)?.[1]?.toUpperCase() || "";
 const random = (n: number) => Math.floor(Math.random() * n);
-const profile = () => [random(8), random(5), random(5), random(3)];
+const profile = () => [random(9), random(5), random(6), random(3)];
 const token =
   localStorage.seat ||
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) =>
@@ -85,7 +89,7 @@ const token =
   ).join("");
 localStorage.seat = token;
 let sound: AudioContext | undefined;
-function beep(f = 520) {
+function beep(f = 520, weight = 1) {
   if (
     !sound ||
     Number(localStorage.volume ?? 70) === 0 ||
@@ -98,7 +102,7 @@ function beep(f = 520) {
   o.connect(g);
   g.connect(sound.destination);
   g.gain.setValueAtTime(
-    Number(localStorage.volume ?? 70) / 1000,
+    (weight * Number(localStorage.volume ?? 70)) / 1000,
     sound.currentTime,
   );
   g.gain.exponentialRampToValueAtTime(0.001, sound.currentTime + 0.19);
@@ -109,6 +113,30 @@ window.addEventListener("pointerdown", () => {
   sound ??= new AudioContext();
   void sound.resume();
 });
+document.addEventListener(
+  "click",
+  (e) => {
+    const button = (e.target as Element).closest?.(
+      "button:not(:disabled),a[href]",
+    );
+    if (!button) return;
+    beep(360, 0.17);
+    if (
+      !document.documentElement.classList.contains("calm") &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      button.animate(
+        [{ scale: ".95" }, { scale: "1.025", offset: 0.68 }, { scale: "1" }],
+        { duration: 180, easing: "ease-out" },
+      );
+  },
+  true,
+);
+window.addEventListener("chime", () =>
+  [659, 784, 988, 1318].forEach((f, i) =>
+    setTimeout(() => beep(f, 0.6), i * 125),
+  ),
+);
 window.addEventListener("partyPop", () => {
   beep(155);
   setTimeout(() => beep(820), 55);
@@ -297,7 +325,10 @@ function App() {
       B(false);
     });
     listen("op", (turn: number, op: Op) => {
-      if (current?.turn === turn) ink.add(op);
+      if (current?.turn === turn) {
+        drawing(op);
+        ink.add(op);
+      }
     });
     listen("history", (turn: number, ops: Op[]) => {
       if (current?.turn === turn) {
@@ -315,6 +346,44 @@ function App() {
   function edit(i: number, n: number) {
     L(look.map((x, j) => (i === j ? n : x)));
   }
+  useEffect(() => {
+    function title() {
+      const seconds = v
+        ? Math.ceil((v.deadline - offset - Date.now()) / 1000)
+        : 0;
+      const text = !v
+        ? solo
+          ? "Solo studio"
+          : "Draw & Guess"
+        : v.phase === "lobby"
+          ? "Waiting for players…"
+          : v.phase === "end"
+            ? "Game over"
+            : v.phase === "summary"
+              ? "Round results"
+              : v.trial
+                ? "Vote in progress"
+                : v.hits[v.me]
+                  ? "🎉 You got it!"
+                  : seconds <= 10 && seconds > 0
+                    ? "⏳ " + seconds + "s remaining!"
+                    : v.drawer === v.me
+                      ? "🎨 Your turn!"
+                      : v.phase === "draw"
+                        ? "✏️ " +
+                          v.players.find((p) => p.id === v.drawer)?.name +
+                          " is drawing"
+                        : v.phase === "pick"
+                          ? "Choosing a word…"
+                          : "Starting…";
+      const next = text + " · Scrawl";
+      if (document.title !== next) document.title = next;
+    }
+    title();
+    if (!v?.deadline) return;
+    const id = setInterval(title, 500);
+    return () => clearInterval(id);
+  }, [v, solo]);
   const room = v?.code;
   async function copy(codeOnly = false) {
     if (!room) return;
@@ -329,6 +398,7 @@ function App() {
   return (
     <div className={"app" + (dark ? " dark" : "")}>
       <Backdrop />
+      {!v && !solo && look[0] === 8 && look[2] === 5 && <SnowScene />}
       <header>
         <div className="row">
           {v || solo ? (
@@ -484,14 +554,15 @@ function App() {
       {((!v && !solo && !join) || v?.phase === "end" || showThanks) && (
         <a
           ref={dock}
+          aria-label="Ek chai ho jaye?"
           className={"chaiLink" + (v ? " resultsDock" : "")}
           href="/support"
           onClick={fromChaiButton}
           target={v ? "_blank" : undefined}
           rel="noopener noreferrer"
         >
-          <Coffee />
-          Ek chai ho jaye?
+          <img src={chai} alt="" />
+          <span>Ek chai ho jaye?</span>
         </a>
       )}
       {showThanks && (
@@ -566,35 +637,24 @@ function App() {
                   }
                 />
                 {["Nib", "Doodle", "Smudge"][i]}
-                <select
-                  aria-label={"Bot " + (i + 1) + " knowledge"}
-                  value={level}
-                  onChange={(e) =>
-                    levelsSet(
-                      levels.map((v, j) =>
-                        i === j ? Number(e.target.value) : v,
-                      ),
-                    )
+                <Choice
+                  label={"Bot " + (i + 1) + " knowledge"}
+                  items={["Normal", "Mid", "High"]}
+                  index={level}
+                  change={(n) =>
+                    levelsSet(levels.map((v, j) => (i === j ? n : v)))
                   }
-                >
-                  {["Normal", "Mid", "High"].map((s, j) => (
-                    <option value={j} key={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
             ))}
             <label>
               Rounds
-              <select
-                value={rounds}
-                onChange={(e) => roundsSet(+e.target.value)}
-              >
-                {[1, 2, 3].map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
+              <Choice
+                label="Rounds"
+                items={["1", "2", "3"]}
+                index={rounds - 1}
+                change={(i) => roundsSet(i + 1)}
+              />
             </label>
             <button
               disabled={busy}
@@ -631,7 +691,7 @@ function App() {
             {colors.map((color, i) => (
               <button
                 key={color}
-                aria-label={"Color " + (i + 1)}
+                aria-label={i === 8 ? "Christmas red" : "Color " + (i + 1)}
                 style={{ background: color }}
                 onClick={() => edit(0, i)}
               >
@@ -641,11 +701,14 @@ function App() {
           </div>
           {["Expression", "Headwear"].map((label, i) => (
             <div className="row cycle" key={i}>
-              <button onClick={() => edit(i + 1, (look[i + 1] + 4) % 5)}>
+              <button
+                onClick={() => edit(i + 1, (look[i + 1] + 4 + i) % (5 + i))}
+              >
                 <ChevronLeft />
               </button>
-              {label} {look[i + 1] + 1}/5
-              <button onClick={() => edit(i + 1, (look[i + 1] + 1) % 5)}>
+              {i === 1 && look[2] === 5 ? "Santa hat" : label} {look[i + 1] + 1}
+              /{5 + i}
+              <button onClick={() => edit(i + 1, (look[i + 1] + 1) % (5 + i))}>
                 <ChevronRight />
               </button>
             </div>

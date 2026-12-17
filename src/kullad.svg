@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 156" role="img" aria-label="Steaming kulhad of chai">
+<defs>
+<path id="steam" d="M41 36C45 26 30 27 38 15M65 32C75 17 52 20 64 5M88 36C97 24 82 25 91 16"/>
+<clipPath id="body"><path d="M14 57C24 82 13 82 27 111L39 138Q39 149 64 149T89 138L101 111C115 82 104 82 114 57Z"/></clipPath>
+</defs>
+<g stroke="#292040" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
+<g fill="none"><use href="#steam" stroke="#8368bc" stroke-opacity=".66" stroke-width="9"/><use href="#steam" stroke="#fff9ec" stroke-width="5.5"/></g>
+<path fill="#e57943" d="M14 57C24 82 13 82 27 111L39 138Q39 149 64 149T89 138L101 111C115 82 104 82 114 57Z"/>
+<g clip-path="url(#body)" fill="none">
+<path stroke="none" fill="#b94b32" d="M15 60L116 54V150H41L33 134Q73 141 81 120Q96 88 88 77Q42 84 14 70Z"/>
+<path stroke="#8e3d2d" stroke-width="3" d="M19 79Q64 95 109 79M23 107Q64 123 105 107M30 118Q64 132 98 118"/>
+<path stroke="#ffdfa1" stroke-width="4" d="M19 99L27 89L36 104L47 94L56 108L69 96L80 107L91 91L100 101L109 87"/>
+<path stroke="#ffb67b" stroke-width="5" d="M28 76L29 83M37 114L40 121"/>
+</g>
+<path fill="#ed8a50" d="M7 50Q7 37 64 37T121 50L120 60C119 80 9 80 8 60Z"/>
+<ellipse cx="64" cy="50" rx="57" ry="15" fill="#ffac71" stroke-width="3"/>
+<ellipse cx="64" cy="51" rx="46" ry="10.5" fill="#964127" stroke="none"/>
+<path fill="#ffcf89" stroke="none" d="M20 54C26 44 103 44 108 54C96 64 34 64 20 54Z"/>
+<path d="M33 53Q45 49 61 50" stroke="#fff2ce" fill="none" stroke-width="3.5"/>
+<circle cx="74" cy="53" r="2" stroke="none" fill="#bc6b3b"/><circle cx="82" cy="54" r="1.5" stroke="none" fill="#bc6b3b"/>
+</g><style>@media(prefers-reduced-motion:no-preference){svg:not(:target) use{animation:puff 2.5s ease-in-out infinite alternate}@keyframes puff{to{transform:translate(2px,-2px);opacity:.5}}}</style></svg>

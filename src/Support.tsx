@@ -19,10 +19,11 @@ import { Footer } from "./Extras";
 import { Share } from "./Share";
 import { Logo } from "./art";
 
+import { Postcard } from "./Postcard";
 const payee = "Chirantan Mallick",
   upi = "mallickchirantan@oksbi";
 const amounts = [12, 25, 50, 100, 250, 500];
-const treats = ["Sutta", "Chai", "Coffee", "Snack", "Pizza", "Feast"];
+const treats = ["Sutta", "Chai", "Coffee", "Pizza", "Feast", "Celebration"];
 function payment(amount: number, name: string, message: string) {
   const note = [name.trim(), message.trim()].filter(Boolean).join(" - ");
   return (
@@ -61,6 +62,8 @@ export function Support() {
     if (page.current) expandSupport(page.current);
   }, []);
   const [dark, D] = useState(localStorage.dark === "yes");
+  const [interacted, interact] = useState(false),
+    [poster, showPoster] = useState(false);
   const [value, V] = useState("50"),
     [name, N] = useState(""),
     [message, M] = useState("");
@@ -88,6 +91,7 @@ export function Support() {
   function close(next: typeof status) {
     T(null);
     B(next);
+    if (next === "thanks") showPoster(true);
     top();
   }
   function generate() {
@@ -172,7 +176,7 @@ export function Support() {
       <main ref={page} className="chaiPage">
         <article>
           <ChaiArt
-            amount={valid ? Number(value) : 0}
+            amount={interacted && valid ? Number(value) : 0}
             level={level}
             thanks={status === "thanks"}
           />
@@ -189,6 +193,10 @@ export function Support() {
           <p>
             A little chai money helps me keep the game running and make more
             things like this. Just playing with your friends makes my day, too.
+          </p>
+          <p className="credit">
+            Scrawl is an independent drawing and guessing game inspired by
+            skribbl.io. It is not affiliated with or endorsed by skribbl.io.
           </p>
           <Signature />
           <div className="otherWays">
@@ -300,7 +308,10 @@ export function Support() {
                       type="button"
                       key={a}
                       aria-pressed={Number(value) === a}
-                      onClick={() => V(String(a))}
+                      onClick={() => {
+                        interact(true);
+                        V(String(a));
+                      }}
                     >
                       <b>₹{a}</b>
                       <span>{treats[i]}</span>
@@ -317,7 +328,10 @@ export function Support() {
                     inputMode="decimal"
                     placeholder="Custom amount"
                     value={value}
-                    onChange={(e) => V(e.target.value)}
+                    onChange={(e) => {
+                      interact(true);
+                      V(e.target.value);
+                    }}
                     maxLength={8}
                   />
                 </span>
@@ -365,6 +379,9 @@ export function Support() {
         </section>
       </main>
       <Footer />
+      {poster && (
+        <Postcard name={name.trim()} close={() => showPoster(false)} />
+      )}
       {alert && (
         <div className="toast" role="status">
           {alert}

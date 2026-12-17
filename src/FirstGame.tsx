@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Coffee, X } from "lucide-react";
+import chai from "./kullad.svg";
+import { X } from "lucide-react";
 import { ChaiArt } from "./ChaiArt";
 
 import { minimize, fromChaiButton } from "./genie";
@@ -81,7 +82,7 @@ export function FirstGame({
           target="_blank"
           rel="noopener noreferrer"
         >
-          <Coffee size={21} />
+          <img src={chai} width="25" alt="" />
           Ek chai ho jaye?
         </a>
         <small>Scrawl is free to play. Chai is optional.</small>

@@ -117,3 +117,13 @@ Open /support or follow the chai button on the home screen. The UPI QR is genera
 Run node support-test.mjs against npm start to test the form, QR decoding and expiry in Chrome without sending money.
 
 After the first full multiplayer match, a one-time chai invitation appears on the results screen. Its Close button and Escape unlock after five seconds. The support page opens in a separate tab. The prompt flag is stored in the browser under scrawl.firstGamePrompt. Solo practice, leaving early, joining a finished room and last-player wins do not trigger it.
+
+## Inspiration
+
+Scrawl is an independent drawing and guessing game inspired by skribbl.io. It is not affiliated with or endorsed by skribbl.io.
+
+## Seasonal artwork and tab activity
+
+Choose Christmas red and the Santa hat on any character to unlock the snowy homepage. Tap the ornaments to burst them. In December the optional support postcard includes a Christmas greeting and a wish for the upcoming year. Other months use a regular card. Names can be edited or hidden before exporting. The 1600 × 1200 PNG is generated locally and excludes payment information. It does not verify a transfer.
+
+Live drawing updates the tab pencil at about 9 frames per second. Erasing, replay and reduced motion skip the animation. Background tabs may update less frequently.

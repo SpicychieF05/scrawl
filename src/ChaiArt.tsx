@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState } from "react";
+import chai from "./kullad.svg";
 import { Buddy } from "./art";
 export function ChaiArt({
   amount = 0,
@@ -27,11 +28,16 @@ export function ChaiArt({
       return () => clearTimeout(id);
     }
   }, [party]);
+  const item = [25, 50, 100, 250].includes(amount) ? amount : 0;
   const n = thanks ? 5 : level;
   return (
     <div
       className={
-        "teaArt level" + n + (party ? " firing" : "") + (sad ? " sad" : "")
+        "teaArt level" +
+        n +
+        (item || party ? " parked" : " holding") +
+        (party ? " firing" : "") +
+        (sad ? " sad" : "")
       }
       aria-hidden
     >
@@ -59,20 +65,18 @@ export function ChaiArt({
           <path d="M365 15q3 26 21 27 -18 3 -21 27 -5 -23 -20 -27 17 -3 20 -27Z" />
         </g>
         <g
+          className="pencilProp"
           transform="translate(68 133) rotate(-25)"
           stroke="var(--ink)"
-          fill={n >= 2 ? "#ffcb54" : "var(--paper)"}
+          fill="#ffcb54"
         >
           <rect x="0" y="-9" width="79" height="18" rx="2" />
-          <path
-            fill={n >= 2 ? "#ff8087" : "var(--paper)"}
-            d="M1 -9h12V9H1q-12 -7 0 -18Z"
-          />
+          <path fill="#ff8087" d="M1 -9h12V9H1q-12 -7 0 -18Z" />
           <path d="M79 -9L100 0 79 9Z" fill="var(--paper)" />
           <path d="M94 0h4M19 -8V9M26 -2h43" />
         </g>
         <g
-          transform="translate(319 126) rotate(17)"
+          transform="translate(363 132) rotate(17)"
           fill={n >= 3 ? "#ff90ae" : "var(--paper)"}
         >
           <path d="M0 20C-51 -2 -13 -39 0 -12C21 -40 55 -9 0 20Z" />
@@ -86,28 +90,95 @@ export function ChaiArt({
       <div className="teaBuddy" key={amount + "-" + n}>
         <Buddy look={[2, sad ? 4 : [0, 0, 0, 1, 0, 2][n], 1, 1]} />
       </div>
-      <svg
-        className="cup"
-        viewBox="0 0 110 100"
-        fill="none"
-        stroke="#292040"
-        strokeWidth="4"
-        strokeLinecap="round"
-      >
-        <path
-          strokeWidth="3"
-          d="M32 31Q19 22 32 12M50 29Q36 18 49 4M66 31Q55 24 68 15"
-        />
-        <path d="M74 51C116 33 104 82 77 73" strokeWidth="9" />
-        <path d="M74 51C116 33 104 82 77 73" stroke="#fff6e8" strokeWidth="3" />
-        <path fill="#fff6e8" d="M12 43Q15 96 48 95Q80 96 84 43Z" />
-        <ellipse cx="48" cy="43" rx="36" ry="8" fill="#c37942" />
-        <path
-          fill="#ff797b"
-          strokeWidth="2"
-          d="M48 82Q25 66 41 62Q45 62 48 66Q54 58 60 65Q65 72 48 82Z"
-        />
-      </svg>
+      {item === 25 && <img className="clay" src={chai} alt="" />}
+      {(item === 100 || item === 250) && (
+        <svg
+          className="snack"
+          viewBox="0 0 100 100"
+          stroke="#292040"
+          strokeWidth="5"
+          strokeLinejoin="round"
+        >
+          {item === 100 ? (
+            <>
+              <path d="M8 20Q50 -3 92 20L48 95Z" fill="#ffda57" />
+              <path d="M8 20Q50 -3 92 20L84 32Q50 13 15 32Z" fill="#d37842" />
+              <g fill="#e94852">
+                <circle cx="40" cy="39" r="7" />
+                <circle cx="64" cy="37" r="6" />
+                <circle cx="48" cy="63" r="6" />
+              </g>
+            </>
+          ) : (
+            <>
+              <rect
+                x="7"
+                y="54"
+                width="86"
+                height="35"
+                rx="17"
+                fill="#ffbf61"
+              />
+              <rect
+                x="5"
+                y="47"
+                width="90"
+                height="24"
+                rx="11"
+                fill="#964528"
+              />
+              <path fill="#ffdb55" d="M9 43H90V56H72L59 68L43 55H9Z" />
+              <path
+                fill="#83dd73"
+                d="M9 35H92Q100 59 74 48Q61 58 44 47Q20 59 6 47Z"
+              />
+              <path fill="#ffbd56" d="M7 40C7 -4 93 -4 93 40Z" />
+              <path stroke="#fff7bf" d="M32 24h4M49 17h4M64 27h4" />
+            </>
+          )}
+        </svg>
+      )}
+      {item === 50 && (
+        <svg
+          className="cup"
+          viewBox="0 0 110 100"
+          fill="none"
+          stroke="#292040"
+          strokeWidth="4"
+          strokeLinecap="round"
+        >
+          <path
+            strokeWidth="3"
+            d="M32 31Q19 22 32 12M50 29Q36 18 49 4M66 31Q55 24 68 15"
+          />
+          <path d="M74 51C116 33 104 82 77 73" strokeWidth="9" />
+          <path
+            d="M74 51C116 33 104 82 77 73"
+            stroke="#fff6e8"
+            strokeWidth="3"
+          />
+          <path fill="#fff6e8" d="M12 43Q15 96 48 95Q80 96 84 43Z" />
+          <ellipse cx="48" cy="43" rx="36" ry="8" fill="#c37942" />
+          <path
+            fill="#ff797b"
+            strokeWidth="2"
+            d="M48 82Q25 66 41 62Q45 62 48 66Q54 58 60 65Q65 72 48 82Z"
+          />
+        </svg>
+      )}
+      {!party && (
+        <svg className="grip" viewBox="0 0 440 176">
+          <ellipse
+            cx={item ? 270 : 162}
+            cy="119"
+            rx="14"
+            ry="11"
+            stroke="#292040"
+            strokeWidth="4"
+            fill="#78dcc1"
+          />
+        </svg>
+      )}{" "}
       {party && (
         <svg
           className="blaster"

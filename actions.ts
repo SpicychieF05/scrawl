@@ -21,7 +21,7 @@ export function validProfile({
     typeof name !== "string" ||
     !Array.isArray(look) ||
     ![3, 4].includes(look.length) ||
-    !look.every((n, i) => Number.isInteger(n) && n >= 0 && n < [8, 5, 5, 3][i])
+    !look.every((n, i) => Number.isInteger(n) && n >= 0 && n < [9, 5, 6, 3][i])
   );
 }
 export function action(

@@ -7,6 +7,7 @@ export const colors = [
   "#f99366",
   "#d5ef73",
   "#ded5fc",
+  "#ed434a",
 ];
 import type { Expression } from "./shared";
 export function Buddy({
@@ -236,6 +237,24 @@ export function Buddy({
           d="M111 37Q67 38 65 8Q102 5 111 37Q116 4 151 5Q151 33 111 37"
           fill="#8cdb65"
         />
+      )}
+      {h === 5 && (
+        <g stroke="#292040" strokeWidth="4">
+          <path
+            fill="#ed3948"
+            d="M42 58Q63 -12 138 9Q174 13 189 61L158 45L163 62Z"
+          />
+          <path
+            fill="#bc2041"
+            stroke="none"
+            d="M122 27Q159 25 177 55L155 39Z"
+          />
+          <path
+            fill="#fffbef"
+            d="M39 53Q94 20 161 46C178 49 171 73 157 67Q102 47 47 73C33 78 26 59 39 53Z"
+          />
+          <circle cx="188" cy="63" r="16" fill="#fffaf2" />
+        </g>
       )}
       {h === 3 && (
         <g fill="#ff6668" transform="rotate(10 110 51)">

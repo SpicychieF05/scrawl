@@ -207,6 +207,14 @@ try {
         });
         await artist.mouse.up();
       }
+      await first.waitForFunction(
+        () =>
+          document
+            .querySelector("link[rel=icon]")
+            ?.href.startsWith("data:image/png"),
+        undefined,
+        { timeout: 2500 },
+      );
       await artist.waitForTimeout(400);
       const before = await pixels(artist);
       assert(before === (await pixels(first)), "new ink sync");
