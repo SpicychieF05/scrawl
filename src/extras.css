@@ -281,6 +281,9 @@ dialog:has(.expressions) > .close {
   --sx: 1.55;
   --sy: 0.6;
 }
+.logo span:last-child {
+  margin-left: 0.095em;
+}
 .intro span:last-child {
   animation-delay: 0.45s;
   --r: 84deg;
