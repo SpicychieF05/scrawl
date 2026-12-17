@@ -105,6 +105,7 @@ export class Room {
       this.sockets.get(this.drawer)?.emit("history", this.turn, this.ops);
   }
   moderate(p: Player, id: string, kind: string, now: number) {
+    if (p.bot || this.players.some((q) => q.id === id && q.bot)) return;
     const peer = this.sockets.get(p.id);
     if (this.trial) {
       const t = this.trial;
@@ -117,7 +118,7 @@ export class Room {
           s.emit("notice", p.name + " cancelled the kick.");
       } else if (kind === "confirm") {
         if (!t.yes.includes(p.id)) t.yes.push(p.id);
-        if (this.online.every((q) => q.id === id || t.yes.includes(q.id)))
+        if (this.present.every((q) => q.id === id || t.yes.includes(q.id)))
           return this.expel(now);
       }
       return this.sync();
@@ -129,7 +130,7 @@ export class Room {
       this.phase === "end"
     )
       return;
-    if (this.online.length < 3)
+    if (this.present.length < 3)
       return peer?.emit(
         "notice",
         "Voting needs at least three online players.",
@@ -150,7 +151,7 @@ export class Room {
       peer?.emit("notice", "Vote recorded");
     }
     if (
-      Object.keys(votes).length >= Math.ceil((this.online.length - 1) * 0.6)
+      Object.keys(votes).length >= Math.ceil((this.present.length - 1) * 0.6)
     ) {
       this.trial = { id, start: now, end: now + 10000, yes: [] };
       this.ballots = {};
@@ -165,6 +166,36 @@ export class Room {
     peer?.emit("removed", "Removed by room vote.");
     this.remove(id);
     peer?.disconnect?.();
+  }
+  get humans() {
+    return this.players.filter((p) => !p.bot);
+  }
+  get present() {
+    return this.online.filter((p) => !p.bot);
+  }
+  get participants() {
+    return this.code ? this.present : this.online;
+  }
+  addBot(level: number) {
+    const count = this.players.length - this.humans.length;
+    if (
+      count >= (this.code ? 2 : 3) ||
+      !this.host ||
+      ![0, 1, 2].includes(level)
+    )
+      return;
+    const i = [0, 1, 2].find((i) => !this.keys.has("bot" + i))!;
+    this.join(
+      { emit() {}, disconnect() {} },
+      "bot" + i,
+      ["Nib", "Doodle", "Smudge"][i],
+      [
+        [2, 0, 1, 1],
+        [3, 1, 2, 2],
+        [1, 0, 3, 0],
+      ][i],
+      ["Normal", "Mid", "High"][level],
+    );
   }
   get online() {
     return this.players.filter((p) => !p.away);
@@ -181,13 +212,14 @@ export class Room {
   get duration() {
     return this.settings.time * 1000;
   }
-  join(socket: Peer, key: string, name: string, look: number[]) {
+  join(socket: Peer, key: string, name: string, look: number[], bot?: string) {
     if (this.banned.includes(key)) return "Removed by room vote.";
     let p = this.players.find((p) => this.keys.get(key) === p.id);
     if (!p) {
       if (this.trial) return "Room vote in progress. Try again in ten seconds.";
       if (this.settings.lock && this.active) return "This game is locked.";
-      if (this.players.length >= this.settings.max) return "This room is full.";
+      if (!bot && this.humans.length >= this.settings.max)
+        return "This room is full.";
       const base = name
         .trim()
         .replace(/[^\p{L}\p{N} _!.-]/gu, "")
@@ -200,7 +232,15 @@ export class Room {
         i++
       )
         name = base.slice(0, 13) + " " + i;
-      p = { id: crypto.randomUUID(), name, look, score: 0, hits: 0, away: 0 };
+      p = {
+        id: crypto.randomUUID(),
+        bot,
+        name,
+        look,
+        score: 0,
+        hits: 0,
+        away: 0,
+      };
       this.players.push(p);
       this.keys.set(key, p.id);
       this.creator ||= p.id;
@@ -214,7 +254,7 @@ export class Room {
       old.disconnect();
     }
     p.away = 0;
-    if (this.online.length > 1) this.lone = 0;
+    if (this.participants.length > 1) this.lone = 0;
     this.touched = Date.now();
     this.sync();
     socket.emit("history", this.turn, this.ops);
@@ -299,7 +339,7 @@ export class Room {
       s.time < 30 ||
       s.time % 10 ||
       !limit(s.max, 10) ||
-      s.max < Math.max(2, this.players.length) ||
+      s.max < Math.max(2, this.humans.length) ||
       typeof s.custom !== "string" ||
       s.custom.length > 4000
     )
@@ -482,24 +522,33 @@ export class Room {
   remove(id: string) {
     delete this.ballots[id];
     for (const b of Object.values(this.ballots)) delete b[id];
-    if (this.trial?.id === id || this.players.length <= 3)
+    if (this.trial?.id === id || this.humans.length <= 3)
       this.resume(Date.now());
     this.sockets.delete(id);
     this.players = this.players.filter((p) => p.id !== id);
     for (const [key, value] of this.keys)
       if (value === id) this.keys.delete(key);
     if (this.host === id) {
-      const host = this.online[0] || this.players[0];
+      const host = this.present[0] || this.humans[0];
       this.host = host?.id || "";
       if (host) {
         this.message(host.name + " is now host");
         this.sockets.get(host.id)?.emit("notice", "You are now host");
       }
     }
-    if (this.phase === "starting" && this.online.length < 2)
+    if (!this.humans.length) {
+      this.players = [];
+      return;
+    }
+    if (this.phase === "starting" && this.participants.length < 2)
       return this.reset();
-    if (this.active && this.players.length === 1 && this.online.length === 1) {
-      this.lastStanding = this.players[0].id;
+    if (
+      this.active &&
+      this.code &&
+      this.humans.length === 1 &&
+      this.present.length === 1
+    ) {
+      this.lastStanding = this.present[0].id;
       return this.finish();
     }
     if (this.drawer === id && this.phase === "draw") this.summary();
@@ -517,7 +566,7 @@ export class Room {
       if (
         !Object.keys(votes).length ||
         !this.online.some((q) => q.id === id) ||
-        this.online.length < 3
+        this.present.length < 3
       ) {
         delete this.ballots[id];
         changed = true;
@@ -525,7 +574,7 @@ export class Room {
     }
     if (this.trial) {
       if (
-        this.online.length < 3 ||
+        this.present.length < 3 ||
         !this.online.some((q) => q.id === this.trial?.id)
       ) {
         this.resume(now);
@@ -537,12 +586,12 @@ export class Room {
     for (const p of this.players)
       if (p.away && now - p.away >= 30000) this.remove(p.id);
     if (!this.active) return;
-    if (this.phase === "starting" && this.online.length < 2)
+    if (this.phase === "starting" && this.participants.length < 2)
       return this.reset();
-    if (this.online.length < 2) {
+    if (this.participants.length < 2) {
       this.lone ||= now;
       if (now - this.lone >= 30000) {
-        this.lastStanding = this.online[0]?.id ?? "";
+        this.lastStanding = this.participants[0]?.id ?? "";
         return this.finish();
       }
     } else this.lone = 0;

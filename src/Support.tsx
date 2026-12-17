@@ -379,9 +379,7 @@ export function Support() {
         </section>
       </main>
       <Footer />
-      {poster && (
-        <Postcard name={name.trim()} close={() => showPoster(false)} />
-      )}
+      {poster && <Postcard close={() => showPoster(false)} />}
       {alert && (
         <div className="toast" role="status">
           {alert}

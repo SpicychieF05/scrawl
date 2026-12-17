@@ -286,3 +286,51 @@ test("departing target cancels the paused vote", () => {
   r.remove(c.id);
   assert.equal(r.trial, undefined);
 });
+
+import { BotRoom } from "./bot-room.ts";
+import { action } from "./actions.ts";
+test("Extra bots respect human seats, host rights, word pools and last standing", () => {
+  const r = new BotRoom("ABCDEF");
+  r.settings.max = 2;
+  const peer = { emit() {}, disconnect() {} };
+  const add = (key: string) => r.join(peer, key, key, [0, 0, 0]) as Player;
+  const host = add("Host");
+  const send = (p: Player, k: string, v?: unknown) =>
+    action(r, p, peer, [], k, v, r.turn);
+  send(host, "addBot", 0);
+  send(host, "addBot", 1);
+  send(host, "addBot", 2);
+  assert.equal(r.players.length, 3);
+  send(host, "start");
+  assert.equal(r.phase, "lobby");
+  const guest = add("Guest"),
+    bot = r.players[1];
+  assert.equal(r.present.length, 2);
+  assert.equal(typeof add("Full"), "string");
+  send(guest, "kick", bot.id);
+  send(guest, "botLevel", [bot.id, 2]);
+  assert.equal(bot.bot, "Normal");
+  send(host, "botLevel", [bot.id, 2]);
+  assert.equal(bot.bot, "High");
+  send(guest, "ballot", bot.id);
+  assert.equal(r.ballots[bot.id], undefined);
+  r.configure({
+    ...r.settings,
+    only: true,
+    custom: "chocolate,champagne,watermelon",
+  });
+  send(host, "start");
+  assert.equal(String(r.phase), "starting");
+  r.next();
+  assert.ok(r.choices.every((w) => r.settings.custom.includes(w)));
+  r.next();
+  assert.equal(r.drawer, bot.id);
+  r.playBots(Date.now() + 1500);
+  assert.equal(String(r.phase), "draw");
+  r.playBots(Date.now() + 4000);
+  assert.ok(r.ops.length > 0);
+  r.remove(host.id);
+  assert.equal(r.host, guest.id);
+  assert.equal(r.lastStanding, guest.id);
+  assert.equal(String(r.phase), "end");
+});

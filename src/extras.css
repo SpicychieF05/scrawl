@@ -59,7 +59,10 @@ dialog:has(.guide) {
   padding: 8px 12px;
   box-shadow: 0 2px var(--line);
 }
-.guide nav button[aria-pressed="true"] {
+.guide nav button[aria-checked="true"] {
+  translate: 0 3px;
+  scale: 0.96;
+  box-shadow: inset 0 3px #b0792238;
   background: #ffdb55;
   color: #292040;
 }

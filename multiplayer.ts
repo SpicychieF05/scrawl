@@ -1,7 +1,7 @@
 type HttpServer = Server["httpServer"];
 import { randomInt } from "node:crypto";
 import { Server } from "socket.io";
-import { Room } from "./game.ts";
+import { BotRoom as Room } from "./bot-room.ts";
 import { action, validProfile } from "./actions.ts";
 import type { Player } from "./src/shared.ts";
 import { blockedAgent } from "./crawler.ts";
@@ -26,6 +26,7 @@ export function attachGame(http: HttpServer) {
     const now = Date.now();
     for (const [key, r] of rooms) {
       r.tick(now);
+      r.playBots(now);
       if (!r.players.length || now - r.touched > 3600000) {
         rooms.delete(key);
         for (const s of r.sockets.values()) {

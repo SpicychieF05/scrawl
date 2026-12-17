@@ -120,6 +120,11 @@ document.addEventListener(
       "button:not(:disabled),a[href]",
     );
     if (!button) return;
+    if (button.closest(".guide nav")) {
+      beep(360, 0.17);
+      return;
+    }
+    if (button.closest(".snowLever")) return;
     beep(360, 0.17);
     if (
       !document.documentElement.classList.contains("calm") &&
@@ -132,6 +137,7 @@ document.addEventListener(
   },
   true,
 );
+window.addEventListener("leverClick", () => beep(190, 0.22));
 window.addEventListener("chime", () =>
   [659, 784, 988, 1318].forEach((f, i) =>
     setTimeout(() => beep(f, 0.6), i * 125),
@@ -191,6 +197,26 @@ function App() {
   const toast = useRef(0);
   const [showThanks, setShowThanks] = useState(false);
   const dock = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (v || solo || join) return;
+    const link = dock.current;
+    if (!link) return;
+    const check = () => {
+      const gap = document.documentElement.scrollHeight - innerHeight - scrollY;
+      if (gap <= 3 || gap > 42) link.classList.toggle("atBottom", gap <= 3);
+    };
+    const observer = new ResizeObserver(check);
+    observer.observe(document.body);
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    check();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+      link.classList.remove("atBottom");
+    };
+  }, [v, solo, join]);
   const participated = useRef(false);
   function notice(s: string) {
     N(s);
@@ -879,7 +905,8 @@ function ChatBox({ v, slot }: { v: View; slot: HTMLSpanElement | null }) {
 function Lobby({ v, copy }: { v: View; copy: () => void }) {
   const host = v.host === v.me,
     s = v.settings,
-    can = v.players.filter((p) => !p.away).length >= 2;
+    bots = v.players.filter((p) => p.bot),
+    can = v.players.filter((p) => !p.bot && !p.away).length >= 2;
 
   const change = (patch: Partial<Settings>) =>
     act("settings", {
@@ -897,7 +924,12 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
           ["rounds", "Rounds", 1, 10],
           ["time", "Draw time", 30, 180],
           ["choiceTime", "Choose word", 5, 60],
-          ["max", "Seats", Math.max(2, v.players.length), 10],
+          [
+            "max",
+            "Human seats",
+            Math.max(2, v.players.length - bots.length),
+            10,
+          ],
         ] as const
       ).map(([k, label, min, max]) => (
         <div key={k} className="row option">
@@ -922,6 +954,40 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
           </div>
         </div>
       ))}
+      {host && (
+        <div className="roomBots">
+          <div className="row option">
+            Extra bots · {bots.length}/2
+            <button
+              disabled={bots.length >= 2}
+              aria-label="Add bot"
+              onClick={() => act("addBot", 0)}
+            >
+              +
+            </button>
+          </div>
+          {bots.map((p) => (
+            <div className="row option" key={p.id}>
+              <span>🤖 {p.name}</span>
+              <Choice
+                label={p.name + " knowledge"}
+                items={["Normal", "Mid", "High"]}
+                index={["Normal", "Mid", "High"].indexOf(p.bot!)}
+                change={(n) => act("botLevel", [p.id, n])}
+              />
+              <button
+                aria-label={"Remove " + p.name}
+                onClick={() => act("kick", p.id)}
+              >
+                −
+              </button>
+            </div>
+          ))}
+          <small>
+            Two humans required. Bots draw from their own sketchbook.
+          </small>
+        </div>
+      )}
       <label>
         <input
           type="checkbox"
@@ -1224,7 +1290,10 @@ function Game({
     <section className="paper scores">
       <h3>
         {v.phase === "lobby"
-          ? "Players " + v.players.length + "/" + v.settings.max
+          ? "Humans " +
+            v.players.filter((p) => !p.bot).length +
+            "/" +
+            v.settings.max
           : "Leaderboard"}
       </h3>
       {players.map((p, i) => (
@@ -1251,6 +1320,7 @@ function Game({
           </span>
           <div className="info">
             <b title={p.bot ? "Bot · " + p.bot : p.name}>
+              {p.bot && <span aria-label="Bot">🤖 </span>}
               {p.name}
               {p.bot && <em> · {p.bot}</em>}
             </b>

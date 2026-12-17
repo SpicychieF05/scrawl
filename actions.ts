@@ -82,6 +82,18 @@ export function action(
   if (p.id !== r.host) return;
   if (kind === "reset" && r.phase === "end") r.reset();
   if (r.phase !== "lobby") return;
+  if (kind === "addBot" && typeof value === "number") r.addBot(value);
+  if (
+    kind === "botLevel" &&
+    Array.isArray(value) &&
+    [0, 1, 2].includes(value[1])
+  ) {
+    const bot = r.players.find((q) => q.bot && q.id === value[0]);
+    if (bot) {
+      bot.bot = ["Normal", "Mid", "High"][value[1]];
+      r.sync();
+    }
+  }
   // Apply clicks in arrival order even when the host still sees an older view.
   if (kind === "increase" || kind === "decrease") {
     if (
@@ -108,7 +120,7 @@ export function action(
     r.sockets.get(value)?.emit("removed", "The host removed you.");
     r.remove(value);
   }
-  if (kind === "start" && r.online.length >= 2) {
+  if (kind === "start" && r.present.length >= 2) {
     if (r.settings.only && customWords(r.settings.custom).length < 3)
       return notice("Add at least three different words");
     r.set("starting", 3000);

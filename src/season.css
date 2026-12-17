@@ -1,5 +1,5 @@
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.calm) .app :is(button:enabled, a[href], [role="button"]):active {
+  html:not(.calm) .app :is(button:enabled:not(.snowLever), a[href], [role="button"]):active {
     scale: 0.94 !important;
     translate: 0 2px;
     box-shadow: none;
@@ -324,7 +324,7 @@
   }
 }
 dialog.postcard {
-  width: min(810px, 96vw, 94dvh);
+  width: min(810px, 96vw, max(340px, calc((95dvh - 206px) * 1.3333)));
   padding: 35px 14px 14px;
   max-height: 95dvh;
 }
@@ -367,6 +367,8 @@ dialog.postcard {
 }
 .envelope canvas {
   width: 100%;
+  min-width: 0;
+  max-width: none;
   height: auto;
   display: block;
   position: relative;
@@ -521,8 +523,7 @@ dialog.postcard {
     clip-path: inset(0);
   }
 }
-.envelope button.skipMail,
-.envelope button.secret {
+.envelope button.skipMail {
   position: absolute;
   z-index: 6;
   margin: 0;
@@ -538,28 +539,6 @@ dialog.postcard {
   width: 100%;
   height: 100%;
 }
-.envelope button.secret {
-  left: 77%;
-  top: 59%;
-  width: 10%;
-  height: 13%;
-  font-size: clamp(14px, 2.5vw, 25px);
-  color: #fff9d3;
-  text-shadow:
-    0 0 6px gold,
-    0 0 3px #62282b;
-  animation: glint 2.4s infinite;
-}
-@keyframes glint {
-  0%,
-  75%,
-  100% {
-    opacity: 0.12;
-  }
-  87% {
-    opacity: 1;
-  }
-}
 .postcard:has(.envelope:not(.revealed)) :is(.row, small) {
   visibility: hidden;
 }
@@ -570,8 +549,14 @@ dialog.postcard {
   transform: rotate(-2deg);
 }
 @media (max-width: 720px), (hover: none) {
-  .app .chaiLink span {
-    display: none;
+  .app .chaiLink.atBottom {
+    background: #ffdf68;
+    border-color: #292040;
+    box-shadow: 0 4px #292040;
+  }
+  .app .chaiLink.atBottom span {
+    max-width: 210px;
+    padding: 0 9px;
   }
 }
 @media (max-width: 355px) {
@@ -583,4 +568,106 @@ dialog.postcard {
   .botSetup label .buddy {
     width: 36px;
   }
+}
+
+.roomBots {
+  width: 100%;
+}
+.roomBots small {
+  display: block;
+  font-size: 13px;
+}
+.roomBots .choice {
+  margin-left: auto;
+}
+.roomBots .choice > button {
+  min-width: 0;
+  padding: 6px;
+}
+.postcard:has(.opening, .loading) .envelope {
+  translate: 0 min(8vh, 72px);
+}
+.envelope {
+  transition: translate 0.22s ease-out;
+}
+.postcard .row input[aria-label="Name on postcard"] {
+  width: min(70%, 260px);
+}
+/* From Uiverse.io by rraushan1205 - https://uiverse.io/rraushan1205/giant-pug-8
+MIT License, Copyright (c) Praashoo7, Praashoo7 (Prashant), rraushan1205 (Raushan Raj) */
+.postcard .row button.snowLever {
+  position: relative;
+  width: 48px;
+  height: 3.3em;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.snowLever span {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1.2em;
+  background: #e60000;
+  border-radius: 5px;
+  transition: background 0.3s;
+}
+.snowLever span:before,
+.snowLever span:after {
+  content: "";
+  position: absolute;
+  display: block;
+  transition: transform 0.46s cubic-bezier(0.2, 1.65, 0.4, 1);
+}
+.snowLever span:before {
+  height: 0.5em;
+  width: 2.4em;
+  border-radius: 5px;
+  left: -0.6em;
+  top: 0.2em;
+  background: #444242;
+  box-shadow: 0 6px 7px #0005;
+  z-index: 1;
+}
+.snowLever span:after {
+  background:
+    linear-gradient(transparent 50%, #ffffff26 0) 0 50%/50% 100%,
+    repeating-linear-gradient(
+        90deg,
+        #4e4e4e 0,
+        #8d8787,
+        #616060 20%,
+        #615f5f 20%,
+        #636363 40%
+      )
+      0 50%/50% 100%,
+    radial-gradient(circle at 50% 50%, #5f5e5e 25%, transparent 26%);
+  background-repeat: no-repeat;
+  border: 0.25em solid transparent;
+  border-left: 0.4em solid #464646;
+  border-right: 0;
+  transform: translateX(-22.5%) rotate(90deg);
+  transform-origin: 25% 50%;
+  top: 0.5em;
+  left: 0.55em;
+  width: 2em;
+  height: 1em;
+  box-sizing: border-box;
+}
+.snowLever[data-down="true"] span {
+  background: limegreen;
+}
+.snowLever[data-down="true"] span:before,
+.snowLever[data-down="true"] span:after {
+  transition: transform 0.22s ease-out;
+}
+.snowLever[data-down="true"] span:before {
+  transform: translateY(2.3em);
+}
+.snowLever[data-down="true"] span:after {
+  transform: rotateZ(90deg) rotateY(180deg) translateY(0.45em)
+    translateX(-1.4em);
 }

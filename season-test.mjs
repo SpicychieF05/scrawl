@@ -28,6 +28,22 @@ try {
     await p.reload();
     await p.locator(".bauble").first().click();
     await snap("snow", 1350);
+    if (width === 1366) {
+      await p.getByText("How to play", { exact: true }).click();
+      const radios = p.getByRole("radio");
+      await radios.nth(1).click();
+      await radios.nth(1).click();
+      assert.equal(await radios.nth(1).getAttribute("aria-checked"), "true");
+      await p.keyboard.press("ArrowDown");
+      assert.equal(await radios.nth(2).getAttribute("aria-checked"), "true");
+      assert.equal(await p.locator(".guide [aria-checked=true]").count(), 1);
+      await p.keyboard.press("Escape");
+    } else {
+      await p.evaluate(() =>
+        window.scrollTo(0, document.documentElement.scrollHeight),
+      );
+      await p.locator(".chaiLink.atBottom").waitFor();
+    }
     await p.locator(".botEntry").click();
     await p.locator(".choice>button").first().click();
     await snap("dropdown");
@@ -81,6 +97,13 @@ try {
               .forEach((a) => (a.currentTime = t)),
           time,
         );
+        if (time === 1630) {
+          const card = await p.locator(".opening canvas").boundingBox(),
+            pocket = await p.locator(".mailPocket").boundingBox();
+          assert.ok(
+            Math.abs(card.x + card.width / 2 - pocket.x - pocket.width / 2) < 1,
+          );
+        }
         if (process.env.SHOTS)
           await p
             .locator(".envelope")
@@ -94,6 +117,7 @@ try {
       );
     }
     await p.locator(".revealed").waitFor();
+    assert.equal(await p.getByLabel("Name on postcard").inputValue(), "");
     await snap("thanks", 300);
     const ready = p.waitForEvent("download");
     await p.getByText("Save PNG", { exact: true }).click();
@@ -104,14 +128,14 @@ try {
       const pixels = () =>
         p.locator(".envelope canvas").evaluate((c) => c.toDataURL());
       const still = await pixels();
-      if (width === 390) await p.locator(".secret").tap();
-      else await p.locator(".secret").click();
+      if (width === 390) await p.locator(".snowLever").tap();
+      else await p.locator(".snowLever").click();
       await p.waitForTimeout(235);
       assert.notEqual(await pixels(), still);
       await p.waitForTimeout(900);
       assert.equal(await pixels(), still);
       await p.getByLabel("Name on postcard").fill("Winter");
-      await p.getByLabel("Hide my name").check();
+      await p.getByLabel("Name on postcard").fill("");
       await snap("hidden");
     }
     await p.getByLabel("Close postcard").click();

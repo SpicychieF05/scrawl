@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { Room, type Peer } from "../game.ts";
+import type { Peer } from "../game.ts";
+import { BotRoom as Room } from "../bot-room.ts";
 import { action, validProfile } from "../actions.ts";
 import type { Op } from "../src/shared.ts";
 
@@ -226,7 +227,19 @@ export class RoomObject extends DurableObject<Env> {
         c.disconnect();
         this.clients.delete(ws);
       }
-    this.room?.tick(Date.now());
+    const r = this.room;
+    if (r) {
+      const now = Date.now();
+      r.tick(now);
+      const before = r.ops.length;
+      r.playBots(now);
+      for (const op of r.ops.slice(before))
+        this.sql.exec(
+          "INSERT INTO ink VALUES(?,?)",
+          r.turn,
+          JSON.stringify(op),
+        );
+    }
     this.save();
   }
   private save() {
@@ -258,6 +271,12 @@ export class RoomObject extends DurableObject<Env> {
     if (r.trial) times.push(r.trial.end);
     else if (r.active) {
       if (r.online.length) times.push(r.deadline);
+      if (r.botDelay)
+        times.push(
+          r.phase === "pick"
+            ? r.deadline - r.settings.choiceTime * 1000 + 1200
+            : Date.now() + r.botDelay,
+        );
       if (r.lone) times.push(r.lone + 30000);
       if (r.phase === "draw")
         r.reveals.forEach((pos, i) => {

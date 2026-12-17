@@ -69,9 +69,29 @@ export function Guide() {
   return (
     <div className="guide">
       <h2>How to play</h2>
-      <nav>
+      <nav role="radiogroup" aria-label="Guide section">
         {chapters.map(([name], i) => (
-          <button key={name} aria-pressed={i === index} onClick={() => set(i)}>
+          <button
+            key={name}
+            role="radio"
+            aria-checked={i === index}
+            tabIndex={i === index ? 0 : -1}
+            onKeyDown={(e) => {
+              const delta = ["ArrowDown", "ArrowRight"].includes(e.key)
+                ? 1
+                : ["ArrowUp", "ArrowLeft"].includes(e.key)
+                  ? -1
+                  : 0;
+              if (!delta) return;
+              e.preventDefault();
+              const next = (i + chapters.length + delta) % chapters.length;
+              set(next);
+              e.currentTarget
+                .parentElement!.querySelectorAll("button")
+                [next].focus();
+            }}
+            onClick={() => set(i)}
+          >
             {name}
           </button>
         ))}

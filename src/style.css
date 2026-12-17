@@ -95,14 +95,14 @@ button {
   box-shadow: 0 3px var(--line);
   flex-shrink: 0;
 }
-button:has(> svg:only-child) {
+button:has(> svg:only-child:where(:not(.buddy))) {
   padding: 10px;
 }
-button:hover:enabled {
+button:where(:not(.snowLever)):hover:enabled {
   transform: translateY(-2px);
   background: var(--soft);
 }
-button:active:enabled {
+button:where(:not(.snowLever)):active:enabled {
   transform: translateY(3px);
   box-shadow: none;
 }

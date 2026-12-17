@@ -293,9 +293,53 @@ function svg(el: Element) {
       encodeURIComponent(new XMLSerializer().serializeToString(el)),
   );
 }
-export function Postcard({ name, close }: { name: string; close: () => void }) {
-  const [text, T] = useState(name),
-    [hide, H] = useState(false),
+/* From Uiverse.io by rraushan1205 - https://uiverse.io/rraushan1205/giant-pug-8
+MIT License, Copyright (c) Praashoo7, Praashoo7 (Prashant), rraushan1205 (Raushan Raj) */
+function SnowLever({ pull }: { pull: () => void }) {
+  const [down, setDown] = useState(false);
+  const drag = useRef<number | null>(null),
+    lock = useRef(0);
+  function fire() {
+    if (performance.now() < lock.current) return;
+    lock.current = performance.now() + 900;
+    setDown(true);
+    window.dispatchEvent(new Event("leverClick"));
+    pull();
+  }
+  useEffect(() => {
+    if (!down) return;
+    const id = setTimeout(() => setDown(false), 380);
+    return () => clearTimeout(id);
+  }, [down]);
+  return (
+    <button
+      type="button"
+      title="Throw a snowball"
+      aria-label="Throw a snowball"
+      className="snowLever"
+      data-down={down}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = e.clientY;
+      }}
+      onPointerMove={(e) => {
+        if (drag.current !== null && e.clientY - drag.current > 14) {
+          drag.current = null;
+          fire();
+        }
+      }}
+      onLostPointerCapture={() => {
+        drag.current = null;
+      }}
+      onClick={fire}
+    >
+      <span />
+    </button>
+  );
+}
+export function Postcard({ close }: { close: () => void }) {
+  const [text, T] = useState(""),
     [msg, M] = useState(""),
     [file, F] = useState<File>(),
     [ready, Ready] = useState(false),
@@ -379,7 +423,7 @@ export function Postcard({ name, close }: { name: string; close: () => void }) {
       }
       line(winter ? "Merry" : "Thank you", 371, 121);
       line(winter ? "Christmas" : "for the chai!", 489, 134, "#ffdc77");
-      const display = hide ? "" : text.trim();
+      const display = text.trim();
       line(
         winter ? "and a Happy New Year!" : "You made my day.",
         568,
@@ -497,7 +541,7 @@ export function Postcard({ name, close }: { name: string; close: () => void }) {
     return () => {
       cancelled = true;
     };
-  }, [text, hide, winter, year]);
+  }, [text, winter, year]);
   async function share() {
     if (!file) return;
     try {
@@ -553,33 +597,17 @@ export function Postcard({ name, close }: { name: string; close: () => void }) {
           ref={canvas}
           aria-label="Personalized thank-you card"
         />
-        {winter && revealed && (
-          <button
-            className="secret"
-            aria-label="Throw a snowball"
-            onClick={() => launch.current()}
-          >
-            ✦
-          </button>
-        )}
       </div>
       <div className="row">
+        {winter && revealed && <SnowLever pull={() => launch.current()} />}
         <input
           aria-label="Name on postcard"
           placeholder="Name on postcard"
           maxLength={32}
-          disabled={hide}
+
           value={text}
           onChange={(e) => T(e.target.value)}
         />
-        <label>
-          <input
-            type="checkbox"
-            checked={hide}
-            onChange={(e) => H(e.target.checked)}
-          />{" "}
-          Hide my name
-        </label>
       </div>
       <div className="row">
         <button
