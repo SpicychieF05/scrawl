@@ -357,139 +357,211 @@ dialog.postcard {
 .postcard .row button {
   font-size: 16px;
 }
+
 .envelope {
-  position: relative;
   isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  perspective: 1200px;
 }
 .envelope canvas {
   width: 100%;
   height: auto;
   display: block;
-  border-radius: 10px;
-  animation: deliver 1.24s both;
+  position: relative;
+  z-index: 2;
 }
-.envelope:before,
-.envelope:after {
+.envelope:not(.revealed) canvas {
+  visibility: hidden;
+}
+.envelope .mailBack,
+.envelope .mailPocket,
+.envelope .mailFlap {
+  position: absolute;
+  left: 18%;
+  top: 49%;
+  width: 64%;
+  height: 47%;
+  border-radius: 7px;
+  pointer-events: none;
+}
+.mailBack {
+  background: repeating-linear-gradient(45deg, #811d38 0 6px, #921f3a 6px 12px);
+  box-shadow: 0 7px 14px #3b103734;
+  z-index: 1;
+}
+.mailPocket {
+  z-index: 3;
+  overflow: hidden;
+  background: linear-gradient(148deg, #df354a, #ae1e3e);
+  clip-path: polygon(0 0, 50% 49%, 100% 0, 100% 100%, 0 100%);
+}
+.mailPocket:after {
   content: "";
   position: absolute;
-  inset: 24% 12% 4%;
-  background: #af2646;
-  border-radius: 16px;
-  animation: mail 1.25s both;
-  pointer-events: none;
+  inset: 0;
+  background: linear-gradient(#ff8370, #d52f48);
+  clip-path: polygon(0 100%, 50% 44%, 100% 100%);
 }
-.envelope:after {
-  background: #ef5360;
-  clip-path: polygon(0 0, 50% 50%, 100% 0, 100% 100%, 0 100%);
+.mailFlap {
+  z-index: 4;
+  transform-origin: top;
+  transform-style: preserve-3d;
 }
-@keyframes mail {
-  0%,
-  53% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    translate: 0 45%;
-    visibility: hidden;
-  }
-}
-@keyframes deliver {
-  0%,
-  25% {
-    scale: 0.6;
-    translate: 0 12%;
-    opacity: 0;
-  }
-  50% {
-    scale: 0.67;
-    translate: 0 -10%;
-    opacity: 1;
-  }
-  100% {
-    scale: 1;
-  }
-}
-.envelope .secret {
-  position: absolute;
-  right: 11%;
-  top: 53%;
-  padding: 0;
-  min-width: 0;
-  width: 4%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #ff5163;
-  border: 2px solid #fff3c6;
-  box-shadow: 0 0 8px gold;
-}
-.snowball {
+.mailFlap:before,
+.mailFlap:after {
+  content: "";
   position: absolute;
   inset: 0;
-  pointer-events: none;
+  clip-path: polygon(0 0, 100% 0, 50% 60%);
+  background: linear-gradient(#ff7765, #df2746);
+  backface-visibility: hidden;
 }
-.snowball i {
+.mailFlap:after {
+  transform: rotateX(180deg);
+  background: repeating-linear-gradient(45deg, #861b39 0 6px, #9b2540 6px 12px);
+}
+.mailFlap {
+  background: none;
+}
+.mailFlap i {
   position: absolute;
-  left: 62%;
-  top: 65%;
-  width: 6%;
+  left: 44%;
+  top: 41%;
+  width: 12%;
   aspect-ratio: 1;
-  background: white;
-  animation: toss 0.95s both;
-  border-radius: 100%;
-}
-@keyframes toss {
-  0% {
-    opacity: 0;
-  }
-  35% {
-    translate: -220% -400%;
-    opacity: 1;
-  }
-  95% {
-    translate: -800% 60%;
-    scale: 2;
-  }
-  100% {
-    opacity: 0;
-    translate: -840% 90%;
-  }
-}
-.calm .envelope:before,
-.calm .envelope:after,
-.calm .snowball {
-  display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .envelope:before,
-  .envelope:after,
-  .snowball {
-    display: none;
-  }
-}
-
-.snowball b {
-  position: absolute;
-  left: 60%;
-  top: 64%;
-  width: 6%;
-  height: 6%;
   border-radius: 50%;
-  border: 2px solid #292040;
-  animation: tossHand 0.32s 3 both;
+  color: #9c3022;
+  display: grid;
+  place-items: center;
+  backface-visibility: hidden;
+  background: #ffce56;
+  border: 3px double #b66524;
+  box-shadow: 0 3px 5px #64202b66;
 }
-@keyframes tossHand {
-  0%,
-  100% {
+.opening .mailPocket,
+.opening .mailBack {
+  animation: postOut 2.5s both;
+}
+.opening .mailFlap {
+  animation: unseal 2.5s both;
+}
+.opening canvas {
+  animation: unpack 2.5s both;
+  transform-origin: center top;
+}
+.envelope.loading > * {
+  opacity: 0;
+}
+@keyframes postOut {
+  0% {
+    transform: translateY(85%);
     opacity: 0;
   }
-  50% {
+  18%,
+  77% {
+    transform: translateY(0);
     opacity: 1;
-    translate: -45% -85%;
-    rotate: 20deg;
+  }
+  100% {
+    transform: translateY(135%);
+    opacity: 1;
   }
 }
-.calm .envelope:before {
-  animation: none !important;
+@keyframes unseal {
+  0% {
+    transform: translateY(85%);
+    opacity: 0;
+  }
+  18%,
+  21% {
+    transform: translateY(0) rotateX(0);
+    opacity: 1;
+    z-index: 4;
+  }
+  43%,
+  77% {
+    transform: translateY(0) rotateX(180deg);
+    opacity: 1;
+    z-index: 1;
+  }
+  100% {
+    transform: translateY(190%) rotateX(180deg);
+    opacity: 1;
+    z-index: 1;
+  }
+}
+@keyframes unpack {
+  0%,
+  44% {
+    visibility: hidden;
+    transform: translateY(50%) scale(0.54);
+    clip-path: inset(0 0 100% 0);
+  }
+  45% {
+    visibility: visible;
+    transform: translateY(50%) scale(0.54);
+    clip-path: inset(0 0 100% 0);
+  }
+  57% {
+    visibility: visible;
+    transform: translateY(36%) scale(0.54);
+    clip-path: inset(0);
+  }
+  74%,
+  78% {
+    visibility: visible;
+    transform: translateY(1%) scale(0.54);
+    clip-path: inset(0);
+  }
+  100% {
+    visibility: visible;
+    transform: translateY(0) scale(1);
+    clip-path: inset(0);
+  }
+}
+.envelope button.skipMail,
+.envelope button.secret {
+  position: absolute;
+  z-index: 6;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  box-shadow: none;
+  border: 0;
+  background: none !important;
+  padding: 0;
+}
+.envelope button.skipMail {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.envelope button.secret {
+  left: 77%;
+  top: 59%;
+  width: 10%;
+  height: 13%;
+  font-size: clamp(14px, 2.5vw, 25px);
+  color: #fff9d3;
+  text-shadow:
+    0 0 6px gold,
+    0 0 3px #62282b;
+  animation: glint 2.4s infinite;
+}
+@keyframes glint {
+  0%,
+  75%,
+  100% {
+    opacity: 0.12;
+  }
+  87% {
+    opacity: 1;
+  }
+}
+.postcard:has(.envelope:not(.revealed)) :is(.row, small) {
+  visibility: hidden;
 }
 .teaArt.parked .pencilProp {
   transform: translate(56px, 145px) rotate(-15deg);
