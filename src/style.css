@@ -1447,3 +1447,24 @@ header .roomShare button svg {
     display: none;
   }
 }
+
+.status .clockSpace {
+  flex: none;
+  width: 6.6em;
+  height: 2.55em;
+  justify-content: flex-end;
+}
+.status .roundClock {
+  transform-origin: right center;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.status .roundClock svg {
+  width: 1em;
+  height: 1em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.calm) .roundClock {
+    transition: transform 0.18s ease-out;
+  }
+}

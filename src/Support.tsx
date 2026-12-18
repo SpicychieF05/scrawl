@@ -1,3 +1,4 @@
+import { cue } from "./audio";
 import { expandSupport } from "./genie";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
@@ -97,6 +98,7 @@ export function Support() {
   function generate() {
     if (!valid || !noteOK) return;
     const amount = Number(value);
+    cue("check");
     S(60);
     T({
       url: payment(amount, name, message),
@@ -134,8 +136,10 @@ export function Support() {
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
+      cue("copy");
       A("Copied!");
     } catch {
+      cue("error");
       window.prompt("Copy this", text);
     }
   }
@@ -148,6 +152,7 @@ export function Support() {
           text: "Draw something ridiculous with me!",
           url,
         });
+        cue("send");
         return;
       } catch (e) {
         if (e instanceof Error && e.name === "AbortError") return;
@@ -166,6 +171,7 @@ export function Support() {
         <button
           aria-label="Toggle theme"
           onClick={() => {
+            cue(dark ? "toggle-off" : "toggle-on");
             localStorage.dark = dark ? "no" : "yes";
             D(!dark);
           }}
@@ -309,6 +315,7 @@ export function Support() {
                       key={a}
                       aria-pressed={Number(value) === a}
                       onClick={() => {
+                        if (Number(value) !== a || !interacted) cue("select");
                         interact(true);
                         V(String(a));
                       }}

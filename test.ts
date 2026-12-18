@@ -334,3 +334,49 @@ test("Extra bots respect human seats, host rights, word pools and last standing"
   assert.equal(r.lastStanding, guest.id);
   assert.equal(String(r.phase), "end");
 });
+
+import { clockScale, outcome, installAudio, cue } from "./src/audio.ts";
+test("Audio is inert during SSR and timer scales in the last five seconds", async () => {
+  await installAudio()();
+  assert.equal(cue("select"), undefined);
+  assert.deepEqual(
+    [6, 5, 4, 3, 2, 1].map((n) => clockScale(n, "draw")),
+    [1.5, 1.7, 1.9, 2.1, 2.3, 2.5],
+  );
+});
+test("Only winning players hear achievement, including ties and last standing", () => {
+  const { r, views, players } = fixture();
+  r.next();
+  const old = structuredClone(views);
+  players[0].score = players[1].score = 300;
+  r.finish();
+  assert.deepEqual(
+    views.map((v, i) => outcome(old[i], v)),
+    ["achievement", "achievement", "complete"],
+  );
+  const end = { ...views[2], lastStanding: players[2].id };
+  assert.equal(outcome(old[2], end), "achievement");
+  assert.equal(outcome(end, end), undefined);
+  assert.equal(outcome(null, end), undefined);
+});
+test("Guess sounds follow server feedback, regular chat and other players' misses are silent", () => {
+  const { r, views, players } = fixture();
+  const before = structuredClone(views);
+  r.guess(players[0], "hello");
+  assert.equal(outcome(before[0], views[0]), undefined);
+  r.next();
+  assert.equal(outcome(views[0], views[0]), undefined);
+  r.choices = ["hat"];
+  r.choose(0);
+  let last = structuredClone(views);
+  r.guess(players[1], "pot");
+  assert.equal(outcome(last[1], views[1]), "blocked");
+  assert.equal(outcome(last[0], views[0]), undefined);
+  last = structuredClone(views);
+  r.guess(players[1], "hot");
+  assert.equal(outcome(last[1], views[1]), "info");
+  last = structuredClone(views);
+  r.guess(players[1], "hat");
+  assert.equal(outcome(last[1], views[1]), "success");
+  assert.equal(outcome(last[0], views[0]), "notification");
+});

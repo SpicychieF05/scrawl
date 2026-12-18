@@ -1,3 +1,4 @@
+import { cue } from "./audio";
 import { useRef, useState, useEffect } from "react";
 import { Buddy } from "./art";
 import chai from "./kullad.svg";
@@ -308,7 +309,10 @@ function SnowLever({ pull }: { pull: () => void }) {
   }
   useEffect(() => {
     if (!down) return;
-    const id = setTimeout(() => setDown(false), 380);
+    const id = setTimeout(() => {
+      setDown(false);
+      cue("swipe", 0.29);
+    }, 380);
     return () => clearTimeout(id);
   }, [down]);
   return (
@@ -364,7 +368,11 @@ export function Postcard({ close }: { close: () => void }) {
     return () => cancelAnimationFrame(anim.current);
   }, []);
   useEffect(() => {
-    if (!ready || revealed) return;
+    if (revealed) {
+      cue("reward");
+      return;
+    }
+    if (!ready) return;
     if (calm()) {
       Reveal(true);
       return;
@@ -545,10 +553,12 @@ export function Postcard({ close }: { close: () => void }) {
   async function share() {
     if (!file) return;
     try {
-      if (navigator.canShare?.({ files: [file] }))
+      if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], text: caption });
-      else {
+        cue("send");
+      } else {
         await navigator.clipboard.writeText(caption);
+        cue("copy");
         M("Caption copied. Save the PNG to attach it.");
       }
     } catch (e) {
@@ -617,6 +627,7 @@ export function Postcard({ close }: { close: () => void }) {
             a.href = URL.createObjectURL(file!);
             a.download = file!.name;
             a.click();
+            cue("complete");
             setTimeout(() => URL.revokeObjectURL(a.href), 10000);
           }}
         >

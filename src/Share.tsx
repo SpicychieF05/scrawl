@@ -1,3 +1,4 @@
+import { cue } from "./audio";
 import { useState, useRef, useEffect } from "react";
 import { Buddy, colors } from "./art";
 import { Ink } from "./board";
@@ -300,6 +301,7 @@ export function Share({
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(caption);
+                      cue("copy");
                       M(
                         "Caption copied. Attach the PNG and paste the caption.",
                       );
@@ -325,6 +327,7 @@ export function Share({
                             "Save the PNG and copy the caption instead.",
                           );
                         await navigator.share({ files: [file], text: caption });
+                        cue("send");
                       } catch {
                         M("Sharing cancelled or unavailable.");
                       }

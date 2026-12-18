@@ -1,3 +1,4 @@
+import { cue } from "./audio";
 import { useRef } from "react";
 import { ChevronDown, Check } from "lucide-react";
 export function Choice({
@@ -82,6 +83,7 @@ export function Choice({
             key={item}
             aria-pressed={i === index}
             onClick={() => {
+              if (index !== i) cue("select");
               change(i);
               close();
             }}

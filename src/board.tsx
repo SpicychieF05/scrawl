@@ -1,3 +1,4 @@
+import { cue, hover, stopStroke, friction } from "./audio";
 import { memo, useEffect, useState, useRef, type PointerEvent } from "react";
 import {
   Pipette,
@@ -208,6 +209,7 @@ export class Ink {
     a.download = name + ".png";
     a.href = this.canvas.toDataURL();
     a.click();
+    cue("complete");
   }
 }
 const tools = [
@@ -249,7 +251,10 @@ export const Board = memo(function Board({
       ink.add({ ...pending.current, points: [...pending.current.points] });
   }
   function flush(stop = false) {
-    if (stop) commitEraser();
+    if (stop) {
+      stopStroke();
+      commitEraser();
+    }
     if (hold.current !== null) return;
     const op = pending.current;
     if (!op) return;
@@ -273,12 +278,25 @@ export const Board = memo(function Board({
       };
       ink.add(o);
       send?.(o);
-    } else T(t);
+      cue(t === "clear" ? "delete" : "undo");
+    } else if (t !== tool) {
+      T(t);
+      cue(
+        t === "eraser"
+          ? "deselect"
+          : t === "mirror"
+            ? "toggle-on"
+            : t === "fill"
+              ? "drop"
+              : "select",
+      );
+    }
   }
   useEffect(() => {
     ink.connect(ref.current);
     const timer = setInterval(() => flush(), 50);
     return () => {
+      stopStroke();
       clearInterval(timer);
       if (hold.current !== null) clearTimeout(hold.current);
       hold.current = null;
@@ -301,14 +319,19 @@ export const Board = memo(function Board({
         select("undo");
       } else if (!e.ctrlKey && !e.metaKey) {
         if ("pbnaegm".includes(k)) select(tools["pbnaegm".indexOf(k)][0]);
-        if (k === "[" || k === "]")
+        if (k === "[" || k === "]") {
+          if (k === "[" ? size > 0 : size < sizes.length - 1) cue("select");
           S(
             Math.max(
               0,
               Math.min(sizes.length - 1, size + (k === "]" ? 1 : -1)),
             ),
           );
-        if (/^[1-9]$/.test(k)) C(+k - 1);
+        }
+        if (/^[1-9]$/.test(k) && color !== +k - 1) {
+          cue("select");
+          C(+k - 1);
+        }
       }
     }
     window.addEventListener("keydown", key);
@@ -483,6 +506,7 @@ export const Board = memo(function Board({
           pending.current = null;
           const remove: Op = { ...op, tool: "remove", target, points: [] };
           ink.add(remove);
+          cue("delete", 0.3);
           emit.current?.(remove);
         }, 480);
         return;
@@ -500,6 +524,7 @@ export const Board = memo(function Board({
       if (hold.current !== null && d < (6 * 800) / b.width) return;
       if (o.tool === "paintball" && d < sizes[o.size] * 1.7 + 10) return;
       commitEraser();
+      if (d > 0) friction(o.tool);
       drawing(o);
       ink.add({
         ...o,
@@ -584,6 +609,10 @@ export const Board = memo(function Board({
             {tools.map(([v, I, label]) => (
               <button
                 key={v}
+                onPointerEnter={(e) => {
+                  if (!["mirror", "undo", "clear"].includes(v))
+                    hover("tool", e.pointerType);
+                }}
                 title={label}
                 aria-label={label}
                 className={tool === v ? "active" : ""}
@@ -602,9 +631,13 @@ export const Board = memo(function Board({
               {sizes.map((n, i) => (
                 <button
                   key={n}
+                  onPointerEnter={(e) => hover("size", e.pointerType)}
                   title={n + " px · [ / ]"}
                   className={i === size ? "active" : ""}
-                  onClick={() => S(i)}
+                  onClick={() => {
+                    if (i !== size) cue("select");
+                    S(i);
+                  }}
                 >
                   <i style={{ width: n / 2 + 2, height: n / 2 + 2 }} />
                 </button>
@@ -619,10 +652,12 @@ export const Board = memo(function Board({
               <button
                 key={v}
                 title={v + (i < 9 ? " (" + (i + 1) + ")" : "")}
+                onPointerEnter={(e) => hover("color", e.pointerType)}
                 aria-label={"Ink " + v}
                 style={{ background: v }}
                 className={color === i ? "selected" : ""}
                 onClick={() => {
+                  if (i !== color || tool === "eraser") cue("select");
                   C(i);
                   if (tool === "eraser") T("pen");
                 }}
@@ -643,6 +678,7 @@ export const Board = memo(function Board({
                 aria-label="Custom color"
                 value={custom}
                 onClick={() => {
+                  if (custom !== color) cue("select");
                   C(custom);
                   if (tool === "eraser") T("pen");
                 }}

@@ -1,3 +1,4 @@
+import { cue, preferences } from "./audio";
 import { useState, useRef, useEffect } from "react";
 import { Buddy } from "./art";
 import { Choice } from "./Choice";
@@ -85,12 +86,16 @@ export function Guide() {
               if (!delta) return;
               e.preventDefault();
               const next = (i + chapters.length + delta) % chapters.length;
+              cue("select");
               set(next);
               e.currentTarget
                 .parentElement!.querySelectorAll("button")
                 [next].focus();
             }}
-            onClick={() => set(i)}
+            onClick={() => {
+              if (i !== index) cue("select");
+              set(i);
+            }}
           >
             {name}
           </button>
@@ -115,6 +120,7 @@ export function Guide() {
             type="checkbox"
             defaultChecked={localStorage.calm === "1"}
             onChange={(e) => {
+              cue(e.target.checked ? "toggle-on" : "toggle-off");
               localStorage.calm = e.target.checked ? "1" : "0";
               document.documentElement.classList.toggle(
                 "calm",
@@ -126,7 +132,10 @@ export function Guide() {
         </label>
         <button
           className="yellow"
-          onClick={() => set((index + 1) % chapters.length)}
+          onClick={() => {
+            cue("forward");
+            set((index + 1) % chapters.length);
+          }}
         >
           {chapters[(index + 1) % chapters.length][0]} →
         </button>
@@ -227,7 +236,10 @@ export function Sound({
         onClick={(e) => {
           if (held.current && e.detail) return;
           if (open) O(false);
-          else toggle();
+          else {
+            toggle();
+            if (muted) cue("toggle-on");
+          }
         }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") O(true);
@@ -247,6 +259,7 @@ export function Sound({
               localStorage.volume = e.target.value;
               V(+e.target.value);
               if (muted && +e.target.value) toggle();
+              preferences(true);
             }}
           />
         </div>

@@ -88,31 +88,9 @@ const token =
     x.toString(16).padStart(2, "0"),
   ).join("");
 localStorage.seat = token;
-let sound: AudioContext | undefined;
-function beep(f = 520, weight = 1) {
-  if (
-    !sound ||
-    Number(localStorage.volume ?? 70) === 0 ||
-    localStorage.muted === "yes"
-  )
-    return;
-  const o = sound.createOscillator(),
-    g = sound.createGain();
-  o.frequency.value = f;
-  o.connect(g);
-  g.connect(sound.destination);
-  g.gain.setValueAtTime(
-    (weight * Number(localStorage.volume ?? 70)) / 1000,
-    sound.currentTime,
-  );
-  g.gain.exponentialRampToValueAtTime(0.001, sound.currentTime + 0.19);
-  o.start();
-  o.stop(sound.currentTime + 0.2);
-}
-window.addEventListener("pointerdown", () => {
-  sound ??= new AudioContext();
-  void sound.resume();
-});
+import { clockScale, cue, preferences, installAudio, announce } from "./audio";
+const teardown = installAudio();
+if (import.meta.hot) import.meta.hot.dispose(teardown);
 document.addEventListener(
   "click",
   (e) => {
@@ -120,12 +98,7 @@ document.addEventListener(
       "button:not(:disabled),a[href]",
     );
     if (!button) return;
-    if (button.closest(".guide nav")) {
-      beep(360, 0.17);
-      return;
-    }
-    if (button.closest(".snowLever")) return;
-    beep(360, 0.17);
+    if (button.closest(".guide nav,.snowLever")) return;
     if (
       !document.documentElement.classList.contains("calm") &&
       !matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -137,16 +110,6 @@ document.addEventListener(
   },
   true,
 );
-window.addEventListener("leverClick", () => beep(190, 0.22));
-window.addEventListener("chime", () =>
-  [659, 784, 988, 1318].forEach((f, i) =>
-    setTimeout(() => beep(f, 0.6), i * 125),
-  ),
-);
-window.addEventListener("partyPop", () => {
-  beep(155);
-  setTimeout(() => beep(820), 55);
-});
 const act = (kind: string, value?: unknown) => {
   if (practiceGame) return practiceGame.send(kind, value);
   if (socket.connected) socket.emit("action", kind, value, current?.turn);
@@ -217,8 +180,22 @@ function App() {
       link.classList.remove("atBottom");
     };
   }, [v, solo, join]);
+  const festive = look[0] === 8 && look[2] === 5;
+  const previous = useRef({ festive, modal });
+  useEffect(() => {
+    if (festive && !previous.current.festive) cue("bonus");
+    else if (modal && modal !== previous.current.modal) cue("open");
+    else if (!modal && previous.current.modal && !v && !busy) cue("close");
+    previous.current = { festive, modal };
+  }, [festive, modal, v, busy]);
   const participated = useRef(false);
   function notice(s: string) {
+    if (
+      /^(Choose a nickname|Enter the 6|Room not found|This room|Invalid|Add at least|Could not)/.test(
+        s,
+      )
+    )
+      cue("error");
     N(s);
     clearTimeout(toast.current);
     toast.current = window.setTimeout(() => N(""), 3300);
@@ -270,8 +247,8 @@ function App() {
     sessionStorage.removeItem("last");
     participated.current = false;
     setShowThanks(false);
-    socket.disconnect();
     current = null;
+    socket.disconnect();
     V(null);
     B(false);
     O(false);
@@ -285,6 +262,7 @@ function App() {
     if (msg) notice(msg);
   }
   useEffect(() => {
+    let lost = false;
     listen("connect", () => {
       if (current)
         socket.emit("join", {
@@ -298,13 +276,22 @@ function App() {
       if (!current) {
         socket.disconnect();
         B(false);
+        cue("error");
         notice("Cannot reach the game server");
       } else O(true);
     });
     listen("disconnect", () => {
-      if (current) O(true);
+      if (current && !lost) {
+        lost = true;
+        cue("disconnect");
+        O(true);
+      }
     });
-    listen("removed", home);
+    listen("removed", (msg: string) => {
+      lost = false;
+      cue(msg ? "delete" : "back");
+      home(msg);
+    });
     listen("notice", (msg: string) => {
       if (msg === "Removed by room vote.") return home(msg);
       if (
@@ -320,12 +307,10 @@ function App() {
     });
     listen("view", (view: View) => {
       if (view.turn !== current?.turn) ink.reset();
-      if (
-        view.phase !== current?.phase ||
-        view.players.length !== current?.players.length
-      )
-        beep();
-      else if (view.hits[view.me] && !current?.hits[view.me]) beep(900);
+      if (lost) {
+        lost = false;
+        cue("connect");
+      } else announce(current, view);
       if (view.phase === "lobby") G([]);
       if (!current && view.code)
         history.replaceState({}, "", "/room/" + view.code);
@@ -370,6 +355,14 @@ function App() {
     else if (!invite) sessionStorage.removeItem("last");
   }, [v?.code]);
   function edit(i: number, n: number) {
+    if (
+      look[i] !== n &&
+      !(
+        (i === 0 && n === 8 && look[2] === 5) ||
+        (i === 2 && n === 5 && look[0] === 8)
+      )
+    )
+      cue("select");
     L(look.map((x, j) => (i === j ? n : x)));
   }
   useEffect(() => {
@@ -416,8 +409,10 @@ function App() {
     const url = codeOnly ? room : location.origin + "/room/" + room;
     try {
       await navigator.clipboard.writeText(url);
+      cue("copy");
       notice(codeOnly ? "Room code copied!" : "Invite link copied!");
     } catch {
+      cue("error");
       prompt(codeOnly ? "Copy this room code" : "Copy this invite link", url);
     }
   }
@@ -465,13 +460,14 @@ function App() {
             toggle={() => {
               localStorage.muted = muted ? "no" : "yes";
               U(!muted);
-              beep();
+              preferences();
             }}
           />
           <button
             aria-label="Toggle theme"
             title="Theme"
             onClick={() => {
+              cue(dark ? "toggle-off" : "toggle-on");
               localStorage.dark = dark ? "no" : "yes";
               D(!dark);
             }}
@@ -506,7 +502,10 @@ function App() {
                 <button
                   title="Randomize avatar"
                   aria-label="Randomize avatar"
-                  onClick={() => L(profile())}
+                  onClick={() => {
+                    cue("select");
+                    L(profile());
+                  }}
                 >
                   <Dices />
                 </button>
@@ -548,6 +547,7 @@ function App() {
                 type="button"
                 className="big"
                 onClick={() => {
+                  cue(join ? "back" : "forward");
                   J(!join);
                   C("");
                 }}
@@ -568,7 +568,13 @@ function App() {
               )}
             </form>
           </section>
-          <button className="plain studio" onClick={() => S(true)}>
+          <button
+            className="plain studio"
+            onClick={() => {
+              cue("open");
+              S(true);
+            }}
+          >
             <Paintbrush />
             Solo studio
             <ChevronRight />
@@ -645,7 +651,10 @@ function App() {
                 <button
                   key={n}
                   aria-pressed={n === count}
-                  onClick={() => countSet(n)}
+                  onClick={() => {
+                    if (n !== count) cue("select");
+                    countSet(n);
+                  }}
                 >
                   {n} {n === 1 ? "bot" : "bots"}
                 </button>
@@ -1225,6 +1234,16 @@ function Game({
     0,
     Math.ceil((v.deadline - (v.trial?.start ?? now + offset)) / 1000),
   );
+  const tick = useRef("");
+  useEffect(() => {
+    if (v.trial || left < 1 || left > 5 || !["draw", "pick"].includes(v.phase))
+      return;
+    const key = v.turn + v.phase + left;
+    if (tick.current !== key) {
+      tick.current = key;
+      cue("progress-step", 0.26, 1 + (5 - left) * 0.05);
+    }
+  }, [left, v.phase, v.turn, v.trial]);
   const artist = v.drawer === v.me,
     drawer = v.players.find((p) => p.id === v.drawer);
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
@@ -1449,9 +1468,16 @@ function Game({
             <strong>
               {v.phase === "draw" ? (artist ? v.word : v.mask) : ""}
             </strong>
-            <span className={left <= 10 ? "red" : ""}>
-              <Clock3 />
-              {left}s
+            <span className="clockSpace">
+              <span
+                className={"roundClock" + (left <= 10 ? " red" : "")}
+                style={{
+                  transform: "scale(" + clockScale(left, v.phase) + ")",
+                }}
+              >
+                <Clock3 />
+                {left}s
+              </span>
             </span>
           </div>
           {v.phase === "starting" ? (

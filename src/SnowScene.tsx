@@ -1,3 +1,4 @@
+import { cue } from "./audio";
 import { useState } from "react";
 const shades = ["#ff5462", "#ffcc42", "#82eecc", "#b295ff", "#6ddaff"];
 function Bauble({ index }: { index: number }) {
@@ -24,6 +25,7 @@ function Bauble({ index }: { index: number }) {
       }
       onClick={() => {
         if (pop) return;
+        cue("snap");
         B(true);
         setTimeout(() => {
           P({
