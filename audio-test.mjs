@@ -75,6 +75,18 @@ try {
     assert.equal(await p.evaluate(() => localStorage.volume), "71");
     await p.goto(process.env.BASE_URL);
     await p.locator(".botEntry").click();
+    await p.waitForTimeout(240);
+    const atOpen = (await stats()).shots;
+    const choice = p.locator(".choice>button").first();
+    await choice.click();
+    assert.equal((await stats()).shots, atOpen + 1);
+    await p.locator(".choice dialog[open]").getByText("High").click();
+    await p.waitForTimeout(240);
+    assert.equal((await stats()).shots, atOpen + 2);
+    await choice.click();
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(240);
+    assert.equal((await stats()).shots, atOpen + 4);
     await p.getByText("Start bot match").click();
     await p
       .getByText("Choose a word", { exact: true })

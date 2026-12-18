@@ -1,4 +1,5 @@
-import { cue } from "./audio";
+import { Sound } from "./Extras";
+import { cue, postcardMusic } from "./audio";
 import { useRef, useState, useEffect } from "react";
 import { Buddy } from "./art";
 import chai from "./kullad.svg";
@@ -369,6 +370,7 @@ export function Postcard({ close }: { close: () => void }) {
   }, []);
   useEffect(() => {
     if (revealed) {
+      if (winter) return postcardMusic();
       cue("reward");
       return;
     }
@@ -379,7 +381,7 @@ export function Postcard({ close }: { close: () => void }) {
     }
     const t = setTimeout(() => window.dispatchEvent(new Event("chime")), 1050);
     return () => clearTimeout(t);
-  }, [ready, revealed]);
+  }, [ready, revealed, winter]);
   useEffect(() => {
     let cancelled = false;
     F(undefined);
@@ -570,8 +572,12 @@ export function Postcard({ close }: { close: () => void }) {
       className="postcard"
       ref={dialog}
       aria-label="Your thank-you postcard"
-      onClose={close}
+      onClose={() => {
+        cue("close", 0.32);
+        close();
+      }}
     >
+      <Sound />
       <button
         className="close"
         aria-label="Close postcard"

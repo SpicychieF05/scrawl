@@ -1,3 +1,4 @@
+import { cue } from "./audio";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import chai from "./kullad.svg";
 import { X } from "lucide-react";
@@ -37,6 +38,7 @@ export function FirstGame({
   async function dismiss() {
     if (left || closing.current) return;
     closing.current = true;
+    cue("collapse", 0.32);
     try {
       if (card.current && dock.current)
         await minimize(card.current, dock.current);

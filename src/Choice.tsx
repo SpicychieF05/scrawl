@@ -13,7 +13,8 @@ export function Choice({
   change: (n: number) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  function close() {
+  function close(selected = false) {
+    if (!selected) cue("collapse", 0.3);
     const d = ref.current!;
     if (
       matchMedia("(prefers-reduced-motion: reduce)").matches ||
@@ -34,6 +35,7 @@ export function Choice({
           const d = ref.current!,
             b = e.currentTarget.getBoundingClientRect();
           d.showModal();
+          cue("expand", 0.3);
           d.style.left =
             Math.max(
               8,
@@ -51,6 +53,10 @@ export function Choice({
       </button>
       <dialog
         ref={ref}
+        onCancel={(e) => {
+          e.stopPropagation();
+          cue("collapse", 0.3);
+        }}
         aria-label={label}
         onClick={(e) => {
           if (e.target === e.currentTarget) close();
@@ -83,9 +89,9 @@ export function Choice({
             key={item}
             aria-pressed={i === index}
             onClick={() => {
-              if (index !== i) cue("select");
+              cue("select");
               change(i);
-              close();
+              close(true);
             }}
           >
             {item}

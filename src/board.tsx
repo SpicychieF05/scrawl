@@ -238,6 +238,15 @@ export const Board = memo(function Board({
     [color, C] = useState<Op["color"]>(0),
     [custom, setCustom] = useState("#843af4"),
     [size, S] = useState(2);
+  // Native change fires on commitment, unlike React's continuous color input.
+  const picker = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const input = picker.current;
+    if (!input) return;
+    const commit = () => cue("select");
+    input.addEventListener("change", commit);
+    return () => input.removeEventListener("change", commit);
+  }, [!!send]);
   const pending = useRef<Op | null>(null);
   const ref = useRef<HTMLCanvasElement>(null);
   const emit = useRef(send);
@@ -279,7 +288,7 @@ export const Board = memo(function Board({
       ink.add(o);
       send?.(o);
       cue(t === "clear" ? "delete" : "undo");
-    } else if (t !== tool) {
+    } else {
       T(t);
       cue(
         t === "eraser"
@@ -555,7 +564,10 @@ export const Board = memo(function Board({
           <button
             className="zoomReset"
             title="Reset zoom"
-            onClick={() => moveView(1, 0, 0)}
+            onClick={() => {
+              moveView(1, 0, 0);
+              cue("back");
+            }}
           >
             {Math.round(zoom * 100)}% · Reset
           </button>
@@ -610,7 +622,7 @@ export const Board = memo(function Board({
               <button
                 key={v}
                 onPointerEnter={(e) => {
-                  if (!["mirror", "undo", "clear"].includes(v))
+                  if (!["undo", "clear"].includes(v))
                     hover("tool", e.pointerType);
                 }}
                 title={label}
@@ -635,7 +647,7 @@ export const Board = memo(function Board({
                   title={n + " px · [ / ]"}
                   className={i === size ? "active" : ""}
                   onClick={() => {
-                    if (i !== size) cue("select");
+                    cue("select");
                     S(i);
                   }}
                 >
@@ -657,7 +669,7 @@ export const Board = memo(function Board({
                 style={{ background: v }}
                 className={color === i ? "selected" : ""}
                 onClick={() => {
-                  if (i !== color || tool === "eraser") cue("select");
+                  cue("select");
                   C(i);
                   if (tool === "eraser") T("pen");
                 }}
@@ -665,6 +677,7 @@ export const Board = memo(function Board({
             ))}
             <label
               title="Custom color"
+              onPointerEnter={(e) => hover("color", e.pointerType)}
               className={
                 "picker" + (typeof color === "string" ? " selected" : "")
               }
@@ -675,10 +688,11 @@ export const Board = memo(function Board({
               <Pipette size={16} />
               <input
                 type="color"
+                ref={picker}
                 aria-label="Custom color"
                 value={custom}
                 onClick={() => {
-                  if (custom !== color) cue("select");
+                  cue("select");
                   C(custom);
                   if (tool === "eraser") T("pen");
                 }}
@@ -749,6 +763,7 @@ export function highlights(gallery: Art[], winner: string) {
   a.download = "Scrawl-favorites.png";
   a.href = sheet.toDataURL();
   a.click();
+  cue("complete");
 }
 export function Replay({ ops, name }: { ops: Op[]; name: string }) {
   const [n, N] = useState(0),
@@ -783,7 +798,12 @@ export function Replay({ ops, name }: { ops: Op[]; name: string }) {
     <div className="replay">
       <Board ink={ink} />
       <div className="row">
-        <button onClick={() => N(n + 1)}>
+        <button
+          onClick={() => {
+            cue("play", 0.35);
+            N(n + 1);
+          }}
+        >
           <RotateCcw />
           Replay
         </button>

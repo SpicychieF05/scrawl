@@ -227,6 +227,7 @@ export function Share({
     if (!show) return;
     void (async () => {
       dialog.current?.showModal();
+      cue("open", 0.36);
       M("");
       try {
         set(
@@ -264,6 +265,7 @@ export function Share({
           className="shareCard"
           ref={dialog}
           onClose={() => {
+            cue("close", 0.32);
             set("");
             Show(false);
           }}
@@ -294,7 +296,11 @@ export function Share({
                 onFocus={(e) => e.target.select()}
               />
               <div className="row">
-                <a download="Scrawl.png" href={url}>
+                <a
+                  onClick={() => cue("complete")}
+                  download="Scrawl.png"
+                  href={url}
+                >
                   Save PNG
                 </a>
                 <button

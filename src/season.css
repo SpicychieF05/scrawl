@@ -1,5 +1,7 @@
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.calm) .app :is(button:enabled:not(.snowLever), a[href], [role="button"]):active {
+  html:not(.calm)
+    .app
+    :is(button:enabled:not(.snowLever), a[href], [role="button"]):active {
     scale: 0.94 !important;
     translate: 0 2px;
     box-shadow: none;
@@ -670,4 +672,32 @@ MIT License, Copyright (c) Praashoo7, Praashoo7 (Prashant), rraushan1205 (Rausha
 .snowLever[data-down="true"] span:after {
   transform: rotateZ(90deg) rotateY(180deg) translateY(0.45em)
     translateX(-1.4em);
+}
+
+dialog.postcard {
+  padding-top: 52px;
+}
+.postcard > .soundControl {
+  position: absolute;
+  top: 5px;
+  left: 12px;
+}
+.postcard > .soundControl > button:has(svg) {
+  padding: 5px;
+}
+.postcard > .soundControl > div {
+  left: 0;
+  transform: none;
+}
+.postcard > button.close {
+  top: 5px;
+  right: 12px;
+}
+@media (max-width: 420px) {
+  .support header .row {
+    gap: 6px;
+  }
+  .support header .backGame {
+    padding-inline: 8px;
+  }
 }

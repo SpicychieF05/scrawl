@@ -1,5 +1,5 @@
 import { createUISFX, type CueName, type UISFXPlayer } from "uisfx";
-import { rank, type View } from "./shared.ts";
+import { rank, type Expression, type View } from "./shared.ts";
 
 let ctx: AudioContext | undefined, ui: UISFXPlayer | undefined;
 const volume = () =>
@@ -36,7 +36,13 @@ export function hover(group: "tool" | "size" | "color", pointer: string) {
   cue("hover", 0.15, { tool: 0.84, size: 1, color: 1.18 }[group]);
 }
 export function preferences(sample = false) {
-  if (!enabled() || !volume()) silence();
+  updateMedia();
+  window.dispatchEvent(new Event("scrawl-volume"));
+  if (!enabled() || !volume()) {
+    stopStroke();
+    ui?.stopAll();
+    if (!music) stopMedia();
+  }
   ui?.setEnabled(enabled());
   ui?.setVolume(volume());
   if (!enabled() || !volume()) {
@@ -94,6 +100,7 @@ export function friction(tool: string) {
   expiry = window.setTimeout(stopStroke, 85);
 }
 function silence() {
+  stopMedia();
   stopStroke();
   ui?.stopAll();
 }
@@ -119,8 +126,51 @@ export function installAudio() {
   }
   for (const event of ["pointerdown", "pointerup", "keydown"])
     window.addEventListener(event, unlock, opts);
+  document.addEventListener(
+    "click",
+    (e) => {
+      const link =
+        e.target instanceof Element
+          ? e.target.closest<HTMLAnchorElement>("a[href]")
+          : null;
+      if (!link || e.defaultPrevented || link.hasAttribute("download")) return;
+      const internal = link.origin === location.origin;
+      const sound = cue(
+        internal && link.pathname === "/" ? "back" : "forward",
+        0.32,
+      );
+      // Allow the beginning of the cue through before a full page unload.
+      // Keep external apps, downloads and new-tab gestures native.
+      if (
+        !sound ||
+        !internal ||
+        link.target ||
+        e.button ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey
+      )
+        return;
+      const href = link.href;
+      e.preventDefault();
+      window.setTimeout(() => location.assign(href), 75);
+    },
+    { signal: abort.signal },
+  );
   window.addEventListener("blur", stopStroke, opts);
-  document.addEventListener("visibilitychange", silence, opts);
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) {
+        stopStroke();
+        ui?.stopAll();
+        if (!music) stopMedia();
+      }
+      updateMedia();
+    },
+    opts,
+  );
   window.addEventListener("storage", () => preferences(), opts);
   window.addEventListener("partyPop", () => cue("bonus"), opts);
   window.addEventListener("leverClick", () => cue("snap", 0.38), opts);
@@ -175,6 +225,10 @@ export function outcome(old: View | null, v: View): CueName | undefined {
   if (!old.trial && v.trial) return "warning";
   if (old.trial && !v.trial)
     return v.players.some((p) => p.id === old.trial!.id) ? "cancel" : "delete";
+  if (v.trial?.yes.includes(me) && !old.trial?.yes.includes(me)) return "check";
+  if (changed && v.phase === "lobby" && old.phase === "end") return "retry";
+  if (v.phase === "summary" && !changed && v.vote !== old.vote && v.vote)
+    return "select";
   if (changed && v.phase === "starting") return "start";
   if (changed && v.phase === "pick" && v.drawer === me) return "mention";
   if (changed && v.phase === "draw") return "select";
@@ -192,25 +246,17 @@ export function outcome(old: View | null, v: View): CueName | undefined {
     return v.now >= old.deadline ? "stop" : "complete";
   if (v.players.length !== old.players.length)
     return v.players.length > old.players.length ? "receive" : "back";
-  if (
-    v.players.some(
-      (p) =>
-        p.reaction &&
-        p.reaction.until > v.now &&
-        old.players.find((q) => q.id === p.id)?.reaction?.until !==
-          p.reaction.until,
-    )
-  )
-    return "reaction";
+  if (newReaction(old, v)) return "reaction";
+  const last = v.chat.at(-1);
+  const fresh =
+    last &&
+    (old.chat.length !== v.chat.length ||
+      JSON.stringify(last) !== JSON.stringify(old.chat.at(-1)));
+  const own = last?.name === v.players.find((p) => p.id === me)?.name;
+  if (fresh && own && !last.result && (v.phase === "lobby" || last.private))
+    return "send";
   if (v.phase === "draw") {
-    const last = v.chat.at(-1);
-    if (
-      last?.result &&
-      (old.chat.length !== v.chat.length ||
-        JSON.stringify(last) !== JSON.stringify(old.chat.at(-1))) &&
-      (last.recipient === me ||
-        last.name === v.players.find((p) => p.id === me)?.name)
-    )
+    if (fresh && last.result && (last.recipient === me || own))
       return last.result === "close" ? "info" : "blocked";
     if (Object.keys(v.hits).length > Object.keys(old.hits).length)
       return "notification";
@@ -231,16 +277,128 @@ export function outcome(old: View | null, v: View): CueName | undefined {
 export function announce(old: View | null, v: View) {
   const sound = outcome(old, v);
   if (old?.phase === "draw" && v.phase !== "draw") stopStroke();
+  if (old && v.phase === "end" && old.phase !== "end") stopMedia();
+  if (sound === "reaction" && old) {
+    const reaction = newReaction(old, v);
+    if (reaction && !document.hidden && enabled() && volume())
+      playMedia(nextClip(reaction.name), false);
+    return;
+  }
   if (sound)
     cue(
       sound,
-      sound === "blocked"
-        ? 0.21
-        : sound === "notification"
-          ? 0.25
-          : sound === "achievement"
-            ? 0.8
-            : 0.48,
+      sound === "send"
+        ? 0.26
+        : sound === "blocked"
+          ? 0.21
+          : sound === "notification"
+            ? 0.25
+            : sound === "achievement"
+              ? 0.8
+              : 0.48,
       sound === "blocked" ? 0.72 : 1,
     );
+}
+
+const clips: Record<Expression, string[]> = {
+  Angry: [
+    "angry-audio/ab-tu-gaya-beta-ANGRY.mp3",
+    "angry-audio/angry-man-scream.mp3",
+    "angry-audio/bat-ka-grip-nikal-ke-angry.mp3",
+    "angry-audio/CID-Angry.mp3",
+    "angry-audio/mai-gali-angry.mp3",
+    "angry-audio/teri-ma-ka%20bhosda-fatjayega-angry.mp3",
+    "angry-audio/what-are-you-doing-angry.mp3",
+  ],
+  Crying: [
+    "sad-audio/baby-crying.mp3",
+    "sad-audio/meri-jung-emotional-sad.mp3",
+    "sad-audio/russian-kid-crying.mp3",
+    "sad-audio/sad-meow.mp3",
+  ],
+  Confused: [
+    "confused-audio/aayein-meme-confused.mp3",
+    "confused-audio/are-baap-re-yaad-aya-confused.mp3",
+    "confused-audio/help-me-n-confused.mp3",
+    "confused-audio/huh-cat-meme-confused.mp3",
+    "confused-audio/under-the-water-confused.mp3",
+  ],
+  Vomiting: [
+    "vomit-audio/amitabh-bachhan-vomit.mp3",
+    "vomit-audio/cat-vomitting.mp3",
+  ],
+};
+const positions = new Map<Expression, number>();
+export function nextClip(name: Expression) {
+  const files = clips[name],
+    index = positions.get(name) ?? 0;
+  positions.set(name, (index + 1) % files.length);
+  return files[index];
+}
+function newReaction(old: View, v: View) {
+  return v.players.find(
+    (p) =>
+      p.reaction &&
+      p.reaction.until > v.now &&
+      old.players.find((q) => q.id === p.id)?.reaction?.until !==
+        p.reaction.until,
+  )?.reaction;
+}
+
+// A single channel prevents overlapping meme clips. Decode only the chosen file.
+let media: AudioBufferSourceNode | undefined,
+  level: GainNode | undefined,
+  request: AbortController | undefined,
+  music = false;
+function updateMedia() {
+  if (ctx && level)
+    level.gain.setTargetAtTime(
+      enabled() && !document.hidden ? volume() * (music ? 0.42 : 0.68) : 0,
+      ctx.currentTime,
+      0.012,
+    );
+}
+export function stopMedia() {
+  request?.abort();
+  request = undefined;
+  media?.stop();
+  media?.disconnect();
+  level?.disconnect();
+  media = undefined;
+  level = undefined;
+  music = false;
+}
+function playMedia(file: string, song: boolean) {
+  stopMedia();
+  const context = ctx;
+  if (!context || context.state === "closed") return;
+  music = song;
+  const controller = new AbortController();
+  request = controller;
+  const signal = controller.signal;
+  void (async () => {
+    const response = await fetch("/soundboard/" + file, { signal });
+    if (!response.ok) throw Error("Audio unavailable");
+    const buffer = await context.decodeAudioData(await response.arrayBuffer());
+    if (signal.aborted) return;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    media = source;
+    level = context.createGain();
+    level.gain.value = 0;
+    updateMedia();
+    source.connect(level).connect(context.destination);
+    source.onended = () => {
+      if (media === source) stopMedia();
+    };
+    source.start();
+  })().catch(() => {
+    if (!signal.aborted) stopMedia();
+  });
+  return () => {
+    if (request === controller) stopMedia();
+  };
+}
+export function postcardMusic() {
+  return playMedia("merry-christmas-audio.mp3", true);
 }

@@ -359,11 +359,12 @@ test("Only winning players hear achievement, including ties and last standing", 
   assert.equal(outcome(end, end), undefined);
   assert.equal(outcome(null, end), undefined);
 });
-test("Guess sounds follow server feedback, regular chat and other players' misses are silent", () => {
+test("Chat sends only cue the sender and guess outcomes follow server feedback", () => {
   const { r, views, players } = fixture();
   const before = structuredClone(views);
   r.guess(players[0], "hello");
-  assert.equal(outcome(before[0], views[0]), undefined);
+  assert.equal(outcome(before[0], views[0]), "send");
+  assert.equal(outcome(before[1], views[1]), undefined);
   r.next();
   assert.equal(outcome(views[0], views[0]), undefined);
   r.choices = ["hat"];
@@ -379,4 +380,37 @@ test("Guess sounds follow server feedback, regular chat and other players' misse
   r.guess(players[1], "hat");
   assert.equal(outcome(last[1], views[1]), "success");
   assert.equal(outcome(last[0], views[0]), "notification");
+});
+
+import { nextClip } from "./src/audio.ts";
+import { existsSync } from "node:fs";
+test("soundboard rotates every expression independently and resolves encoded filenames", () => {
+  for (const [name, count] of [
+    ["Angry", 7],
+    ["Crying", 4],
+    ["Confused", 5],
+    ["Vomiting", 2],
+  ] as const) {
+    const files = Array.from({ length: count }, () => nextClip(name));
+    assert.equal(new Set(files).size, count);
+    assert.equal(nextClip(name), files[0]);
+    for (const file of files)
+      assert.ok(existsSync("public/soundboard/" + decodeURIComponent(file)));
+  }
+});
+
+test("Votes and returning to the lobby cue confirmed changes once", () => {
+  const { views } = fixture();
+  const v = views[0];
+  const summary: View = { ...v, phase: "summary" };
+  assert.equal(outcome(summary, { ...summary, vote: 1 }), "select");
+  assert.equal(outcome(summary, summary), undefined);
+  const trial = { id: views[1].me, end: 10000, start: 0, yes: [] };
+  const pending = { ...v, trial };
+  const accepted = { ...v, trial: { ...trial, yes: [v.me] } };
+  assert.equal(outcome(v, pending), "warning");
+  assert.equal(outcome(pending, accepted), "check");
+  assert.equal(outcome(accepted, accepted), undefined);
+  assert.equal(outcome(accepted, v), "cancel");
+  assert.equal(outcome({ ...v, phase: "end" }, v), "retry");
 });

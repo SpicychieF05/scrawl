@@ -1,3 +1,4 @@
+import { cue } from "./audio";
 export const colors = [
   "#ab88ff",
   "#ff8cac",
@@ -286,17 +287,18 @@ export function Logo() {
           ++clicks.current % 5 === 0 &&
           !document.documentElement.classList.contains("calm") &&
           !matchMedia("(prefers-reduced-motion: reduce)").matches
-        )
-          document
-            .querySelector(".avatar .buddy")
-            ?.animate(
-              [
-                { rotate: "0deg" },
-                { rotate: "-22deg", translate: "0 -20%" },
-                { rotate: "360deg" },
-              ],
-              { duration: 725 },
-            );
+        ) {
+          const avatar = document.querySelector(".avatar .buddy");
+          if (avatar) cue("swipe", 0.33);
+          avatar?.animate(
+            [
+              { rotate: "0deg" },
+              { rotate: "-22deg", translate: "0 -20%" },
+              { rotate: "360deg" },
+            ],
+            { duration: 725 },
+          );
+        }
       }}
       aria-label="Scrawl"
     >

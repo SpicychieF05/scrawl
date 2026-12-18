@@ -88,7 +88,7 @@ const token =
     x.toString(16).padStart(2, "0"),
   ).join("");
 localStorage.seat = token;
-import { clockScale, cue, preferences, installAudio, announce } from "./audio";
+import { clockScale, cue, stopMedia, installAudio, announce } from "./audio";
 const teardown = installAudio();
 if (import.meta.hot) import.meta.hot.dispose(teardown);
 document.addEventListener(
@@ -140,8 +140,7 @@ function App() {
     [modal, M] = useState(""),
     [note, N] = useState(""),
     [offline, O] = useState(false);
-  const [muted, U] = useState(localStorage.muted === "yes"),
-    [dark, D] = useState(localStorage.dark === "yes");
+  const [dark, D] = useState(localStorage.dark === "yes");
   const [name, A] = useState<string>(localStorage.nickname || ""),
     [look, L] = useState<number[]>(
       localStorage.look
@@ -242,6 +241,7 @@ function App() {
     }
   }
   function home(msg = "") {
+    stopMedia();
     practiceGame?.stop();
     practiceGame = undefined;
     sessionStorage.removeItem("last");
@@ -263,6 +263,7 @@ function App() {
   }
   useEffect(() => {
     let lost = false;
+    let ballot: "check" | "uncheck" | undefined;
     listen("connect", () => {
       if (current)
         socket.emit("join", {
@@ -293,6 +294,9 @@ function App() {
       home(msg);
     });
     listen("notice", (msg: string) => {
+      if (msg === "Vote recorded") ballot = "check";
+      if (msg === "Vote withdrawn") ballot = "uncheck";
+      if (msg.startsWith("Voting ")) cue("blocked", 0.28);
       if (msg === "Removed by room vote.") return home(msg);
       if (
         current &&
@@ -306,6 +310,8 @@ function App() {
       }
     });
     listen("view", (view: View) => {
+      if (ballot && !view.trial) cue(ballot, 0.3);
+      ballot = undefined;
       if (view.turn !== current?.turn) ink.reset();
       if (lost) {
         lost = false;
@@ -417,8 +423,14 @@ function App() {
     }
   }
   return (
-    <div className={"app" + (dark ? " dark" : "")}>
-      <Backdrop />
+    <div
+      className={
+        "app" +
+        (dark ? " dark" : "") +
+        (solo ? " studioDesk" : v ? " gameDesk" : "")
+      }
+    >
+      {!solo && !v && <Backdrop />}
       {!v && !solo && look[0] === 8 && look[2] === 5 && <SnowScene />}
       <header>
         <div className="row">
@@ -455,14 +467,7 @@ function App() {
         </div>
         {(v || solo) && <Logo />}
         <div className="row">
-          <Sound
-            muted={muted}
-            toggle={() => {
-              localStorage.muted = muted ? "no" : "yes";
-              U(!muted);
-              preferences();
-            }}
-          />
+          <Sound />
           <button
             aria-label="Toggle theme"
             title="Theme"
@@ -615,7 +620,12 @@ function App() {
         />
       )}
       {modal === "leave" && (
-        <Modal close={() => M("")}>
+        <Modal
+          close={() => {
+            if (v) cue("close");
+            M("");
+          }}
+        >
           <h2>{solo ? "Leave studio?" : "Leave this room?"}</h2>
           <p>
             {solo
@@ -793,7 +803,10 @@ function ChatBox({ v, slot }: { v: View; slot: HTMLSpanElement | null }) {
       root.style.setProperty("--top", (viewport?.offsetTop ?? 0) + "px");
     }
     function escape(e: KeyboardEvent) {
-      if (e.key === "Escape") closeChat();
+      if (e.key === "Escape") {
+        cue("collapse", 0.3);
+        closeChat();
+      }
     }
     fit();
     viewport?.addEventListener("resize", fit);
@@ -816,6 +829,7 @@ function ChatBox({ v, slot }: { v: View; slot: HTMLSpanElement | null }) {
       aria-label="Open chat"
       aria-expanded={open}
       onClick={() => {
+        cue("expand", 0.3);
         flushSync(() => setOpen(true));
       }}
     >
@@ -842,7 +856,10 @@ function ChatBox({ v, slot }: { v: View; slot: HTMLSpanElement | null }) {
           <button
             className="hideChat"
             aria-label="Close chat"
-            onClick={closeChat}
+            onClick={() => {
+              cue("collapse", 0.3);
+              closeChat();
+            }}
           >
             <X />
           </button>
@@ -1007,7 +1024,11 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
         Lock once started
       </label>
       {host && (
-        <details>
+        <details
+          onToggle={(e) =>
+            cue(e.currentTarget.open ? "expand" : "collapse", 0.32)
+          }
+        >
           <summary>
             Custom words & topics ·{" "}
             {s.only
@@ -1172,7 +1193,10 @@ function Character({
           if (e.button !== 0) return;
           cancel();
           e.currentTarget.setPointerCapture(e.pointerId);
-          timer.current = window.setTimeout(() => setOpen(true), 450);
+          timer.current = window.setTimeout(() => {
+            cue("expand", 0.28);
+            setOpen(true);
+          }, 450);
         }}
         onPointerUp={(e) => {
           cancel();
@@ -1185,14 +1209,22 @@ function Character({
         onLostPointerCapture={cancel}
         onPointerCancel={cancel}
         onClick={(e) => {
-          if (!e.detail) setOpen(true);
+          if (!e.detail) {
+            cue("expand", 0.28);
+            setOpen(true);
+          }
         }}
       >
         {avatar}
       </button>
       {open &&
         createPortal(
-          <Modal close={() => setOpen(false)}>
+          <Modal
+            close={() => {
+              cue("collapse", 0.28);
+              setOpen(false);
+            }}
+          >
             <Buddy look={player.look} />
             <div className="expressions">
               {expressions.map((name) => (
@@ -1366,7 +1398,9 @@ function Game({
                   className="plain"
                   title="Remove player"
                   onClick={() => {
+                    cue("open", 0.3);
                     if (confirm("Remove " + p.name + "?")) act("kick", p.id);
+                    else cue("cancel", 0.3);
                   }}
                 >
                   <X />
@@ -1412,7 +1446,12 @@ function Game({
         )}
         <div className="row">
           {!!gallery.length && (
-            <button onClick={() => I(0)}>
+            <button
+              onClick={() => {
+                cue("open");
+                I(0);
+              }}
+            >
               <Images />
               Gallery ({gallery.length})
             </button>
@@ -1431,7 +1470,12 @@ function Game({
         </div>
         {scores}
         {gallery[index] && (
-          <Modal close={() => I(-1)}>
+          <Modal
+            close={() => {
+              cue("close");
+              I(-1);
+            }}
+          >
             <h2>{gallery[index].word}</h2>
             <p>
               by {gallery[index].artist} · 👍 {gallery[index].up} 👎{" "}
@@ -1439,13 +1483,22 @@ function Game({
             </p>
             <Replay ops={gallery[index].ops} name={gallery[index].word} />
             <div className="row cycle">
-              <button disabled={!index} onClick={() => I(index - 1)}>
+              <button
+                disabled={!index}
+                onClick={() => {
+                  cue("skip-previous", 0.33);
+                  I(index - 1);
+                }}
+              >
                 <ChevronLeft />
               </button>
               {index + 1} / {gallery.length}
               <button
                 disabled={index === gallery.length - 1}
-                onClick={() => I(index + 1)}
+                onClick={() => {
+                  cue("skip-next", 0.33);
+                  I(index + 1);
+                }}
               >
                 <ChevronRight />
               </button>

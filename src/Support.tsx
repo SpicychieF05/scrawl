@@ -16,7 +16,7 @@ import {
   Sun,
 } from "lucide-react";
 import { ChaiArt } from "./ChaiArt";
-import { Footer } from "./Extras";
+import { Footer, Sound } from "./Extras";
 import { Share } from "./Share";
 import { Logo } from "./art";
 
@@ -168,16 +168,19 @@ export function Support() {
           Back to game
         </a>
         <Logo />
-        <button
-          aria-label="Toggle theme"
-          onClick={() => {
-            cue(dark ? "toggle-off" : "toggle-on");
-            localStorage.dark = dark ? "no" : "yes";
-            D(!dark);
-          }}
-        >
-          {dark ? <Sun /> : <Moon />}
-        </button>
+        <div className="row">
+          <Sound />
+          <button
+            aria-label="Toggle theme"
+            onClick={() => {
+              cue(dark ? "toggle-off" : "toggle-on");
+              localStorage.dark = dark ? "no" : "yes";
+              D(!dark);
+            }}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
+        </div>
       </header>
       <main ref={page} className="chaiPage">
         <article>
@@ -244,6 +247,7 @@ export function Support() {
                 onClick={(e) => {
                   if (Date.now() >= ticket.end) {
                     e.preventDefault();
+                    cue("blocked");
                     close("expired");
                   }
                 }}
@@ -252,7 +256,13 @@ export function Support() {
                 Pay with UPI app
               </a>
               <div className="row">
-                <button className="plain" onClick={() => close("form")}>
+                <button
+                  className="plain"
+                  onClick={() => {
+                    cue("back");
+                    close("form");
+                  }}
+                >
                   Edit amount
                 </button>
                 <button

@@ -199,24 +199,37 @@ export function Privacy() {
     </div>
   );
 }
-export function Sound({
-  muted,
-  toggle,
-}: {
-  muted: boolean;
-  toggle: () => void;
-}) {
+export function Sound() {
+  const [muted, U] = useState(localStorage.muted === "yes");
+  function toggle() {
+    localStorage.muted = muted ? "no" : "yes";
+    preferences();
+  }
+  useEffect(() => {
+    function sync() {
+      U(localStorage.muted === "yes");
+      V(Number(localStorage.volume ?? 70));
+    }
+    window.addEventListener("scrawl-volume", sync);
+    return () => window.removeEventListener("scrawl-volume", sync);
+  }, []);
   const [open, O] = useState(false),
     [vol, V] = useState(Number(localStorage.volume ?? 70)),
     timer = useRef(0),
     held = useRef(false);
+  function panel(next: boolean) {
+    if (next !== open) {
+      cue(next ? "expand" : "collapse", 0.28);
+      O(next);
+    }
+  }
   const stop = () => clearTimeout(timer.current);
   useEffect(() => stop, []);
   return (
     <div
       className="soundControl"
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) O(false);
+        if (!e.currentTarget.contains(e.relatedTarget)) panel(false);
       }}
     >
       <button
@@ -227,7 +240,7 @@ export function Sound({
           held.current = false;
           timer.current = window.setTimeout(() => {
             held.current = true;
-            O((o) => !o);
+            panel(!open);
           }, 450);
         }}
         onPointerCancel={stop}
@@ -235,15 +248,15 @@ export function Sound({
         onPointerUp={stop}
         onClick={(e) => {
           if (held.current && e.detail) return;
-          if (open) O(false);
+          if (open) panel(false);
           else {
             toggle();
             if (muted) cue("toggle-on");
           }
         }}
         onKeyDown={(e) => {
-          if (e.key === "ArrowDown") O(true);
-          if (e.key === "Escape") O(false);
+          if (e.key === "ArrowDown") panel(true);
+          if (e.key === "Escape") panel(false);
         }}
       >
         {muted || !vol ? <VolumeX /> : <Volume2 />}

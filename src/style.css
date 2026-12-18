@@ -1468,3 +1468,30 @@ header .roomShare button svg {
     transition: transform 0.18s ease-out;
   }
 }
+
+/* Quiet work surfaces keep the drawing as the only illustration. */
+.app.gameDesk {
+  --bg: #b9d9e6;
+  --edge: #c4d7e1;
+  --soft: #edf6fa;
+}
+.app.studioDesk {
+  --bg: #f4deb8;
+  --edge: #e5d8c6;
+  --soft: #fff6e6;
+}
+.app.dark.gameDesk {
+  --bg: #172937;
+  --edge: #536078;
+  --soft: #424965;
+}
+.app.dark.studioDesk {
+  --bg: #2c232b;
+  --edge: #706073;
+  --soft: #514157;
+}
+.app:is(.gameDesk, .studioDesk) .paper {
+  box-shadow:
+    0 6px 0 var(--line),
+    0 14px 22px #17112e12;
+}
