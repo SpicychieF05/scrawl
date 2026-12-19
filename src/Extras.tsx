@@ -4,66 +4,169 @@ import { Buddy } from "./art";
 import { Choice } from "./Choice";
 const chapters = [
   [
-    "Getting started",
-    "Start a room",
-    "Pick a nickname and customize your buddy. Choose Create room or use Solo studio to practice.",
-    "Tap the chain for an invite link or the copy icon for the six-character code. A friend can paste that code in Join room.",
-    "The host sets rounds, seats, drawing time and word-choice time. Start with 2–10 players.",
+    "Start here",
+    "Draw a clue. Guess the word.",
+    "Each turn, one player draws a secret word. Everyone else types guesses in chat. Take turns until everyone has drawn once. That’s one round.",
+    "To play with friends, enter a nickname and choose Create room. Use the link icon to invite friends, or copy the six-character code.",
+    "Got a code? Choose Join room, enter your nickname and paste the code.",
+    "Want to practice? Open Solo studio for a blank canvas without a timer.",
+  ],
+  [
+    "Room setup",
+    "Set up a match",
+    "As host, choose the number of rounds. Draw time is the time to sketch. The Choose word timer gives the artist time to pick a word.",
+    "Use Word choices to offer 2–6 words per turn. Use Human seats to set the player limit. You can add up to two bots without using those seats.",
+    "Turn on Lock once started to prevent new players from joining mid-game.",
+    "When at least two people are in the room, press Start game.",
   ],
   [
     "Home Alone?",
-    "Play with bots",
-    "Choose Home Alone? below Join room. Add one to three bots and set each to Normal, Mid or High. You’re the only host.",
-    "Draw first, then guess each bot’s sketch. Higher levels guess sooner and more accurately. Guesses are simulated from the answer and drawing progress.",
-    "Your match runs in this tab. Refreshing or leaving ends it.",
+    "Play on your own with bots",
+    "On the home screen, choose Home Alone? and add one to three bots.",
+    "Set each bot’s guessing skill. High guesses faster and gets more answers right than Normal.",
+    "Pick your rounds and word choices, then press Start bot match. You draw first. When a bot draws, guess in chat.",
+    "The match runs in this tab. Leaving or refreshing ends it.",
   ],
   [
     "Word packs",
-    "Set the challenge",
-    "Open Custom words & topics in the lobby. Choose packs such as Fruits or Tech, or leave everything off for a mix.",
-    "Add words separated by commas or new lines. Choose Only custom words with at least three different entries to play your own set.",
-    "Lock the room to keep new players out during a match.",
+    "Pick a topic or write your own clues",
+    "In the lobby, open Custom words & topics. Select one or more topics, or leave them blank for a mix.",
+    "To add your own words, separate them with commas or put each on a new line. Use 2–28 English letters, spaces or hyphens per entry.",
+    "For a private list, turn on Only custom words. If Word choices is 4, include at least four different answers.",
+    "These choices apply to human artists. Bots draw from their own sketchbook.",
   ],
   [
     "Drawing",
-    "Make your clue count",
-    "Choose one of three words before the timer runs out. Draw the idea without spelling it.",
-    "Use pen (P), brush (B), pencil (N), paintball (A), fill (G) or mirror (M). Pick a size and a color, or mix your own with the last swatch.",
-    "Drag the eraser (E) or hold it on a stroke to remove that line. Undo with Ctrl/⌘ Z. Scroll or pinch to zoom and pan with two fingers or right-drag.",
+    "Draw the word you picked",
+    "Choose a word before the timer runs out. If you wait too long, Scrawl picks one for you.",
+    "Choose a tool, a size and a color. The last swatch lets you mix a color. Try drawing a slice and a few toppings for pizza.",
+    "Draw the idea without spelling the answer. Mirror copies your strokes on the opposite side. Fill colors an enclosed area.",
+    "Made a mistake? Tap Undo, drag the eraser over part of a line, or hold the eraser still on a line to remove the whole stroke.",
+  ],
+  [
+    "Canvas controls",
+    "Zoom and use shortcuts",
+    "Point at the detail you want to draw and scroll to zoom. On a phone, pinch around that spot.",
+    "Once zoomed in, drag with the right mouse button or two fingers to move around. Tap Reset to see the whole canvas.",
+    "On desktop, hold F2 to see a key on each tool, size and color. Release it to hide the labels. The ⇧ symbol means Shift.",
+    "Use Ctrl or ⌘ with Z to undo. In Solo studio, press S to save a PNG.",
   ],
   [
     "Guessing",
-    "Guess before time runs out",
-    "Type in chat. On phones tap the chat bubble to see the canvas above the keyboard.",
-    "Red means wrong. Orange means one edit away. Green means you got it. Close and correct guesses stay private.",
-    "Guess early for up to 500 points. The artist earns points for quick, correct guesses. Gold marks the leader.",
+    "Type your guesses in chat",
+    "Watch the drawing and the blanks above it. Type your guess and press Enter or tap Send. Try as often as you like within the chat limit.",
+    "On phones, chat opens when it’s your turn to guess. If you close it, tap the chat bubble to bring it back.",
+    "Red means wrong. Orange means you’re one edit away. For example, hot is close to hat. Green means correct.",
+    "Once you get it right, only the artist and other successful guessers see your new messages.",
+  ],
+  [
+    "Scores & results",
+    "Earn points and save drawings",
+    "Guess early to earn up to 500 points. The artist earns points when other players guess correctly. Gold marks the leader.",
+    "After each turn, rate the drawing with a thumbs up or down. Votes help select highlights and don’t affect points.",
+    "The highest score wins. If everyone else leaves during a multiplayer match, the last person wins.",
+    "Open Gallery to replay or save sketches. Save highlights before the host starts another game.",
   ],
   [
     "Reactions",
-    "Say it with your buddy",
-    "Hold your character, then drag to an expression or tap one of the four faces.",
-    "The whole room sees your reaction for a few seconds. The gear identifies the room creator.",
+    "React with your character",
+    "Press and hold your avatar on the leaderboard until the four faces appear.",
+    "Choose Angry, Crying, Vomiting or Confused. Players who have animated reactions enabled will see your choice.",
+    "To keep reactions quiet, open Settings and turn off Reaction sounds. You won’t hear anyone’s clips, and your reactions will be silent for everyone.",
   ],
   [
     "Room safety",
     "Vote to remove a player",
-    "With at least three online players, hold right-click on another avatar for 0.8 seconds. On touchscreens use a long press. Repeat to withdraw. Votes last a minute.",
-    "At 60% of eligible players the game pauses for ten seconds. The person facing removal cannot vote.",
-    "One Don’t cancels the vote and names the player who saved them. Unanimous Kick or time running out removes the player. Cancelled votes have a two-minute cooldown.",
-  ],
-  [
-    "Results",
-    "Keep your favorites",
-    "Vote after each drawing. Votes choose highlights and never change scores. The last player remaining during a match wins.",
-    "Open Gallery for replays. Save your highlight sheet or share a podium card before the host starts another game.",
+    "With at least three humans online, hold the right mouse button on another player’s avatar. On a phone, press and hold the avatar.",
+    "The boot shows how many votes they have. Repeat the gesture to withdraw your vote. Each vote lasts one minute.",
+    "At 60% of eligible voters, the match pauses for ten seconds. The player facing removal cannot vote.",
+    "Choose Don’t to cancel the kick. One person is enough. If everyone votes Kick or time runs out, the player leaves the room.",
   ],
   [
     "Preferences",
-    "Sound and motion",
-    "Tap the speaker to mute. Hold it for the master volume slider. Use the moon or sun to switch themes.",
-    "Reduce motion here or in your device settings. Your preferences stay in this browser.",
+    "Adjust volume and motion",
+    "On desktop, hover over the speaker to show the slider. Click the speaker to mute or restore sound.",
+    "On a phone, tap the speaker to open the slider. Drag it to zero to mute, or raise it to turn sound back on.",
+    "Open the gear beside How to play or Leave to adjust sounds, motion and canvas controls. You can also choose whether chat opens automatically on a phone. This browser remembers your settings.",
   ],
 ];
+const switches = [
+  [
+    "quietReactions",
+    "Reaction sounds",
+    "Turn off to send silent reactions and mute other players’ clips.",
+  ],
+  [
+    "animatedReactions",
+    "Animated reactions",
+    "Show reactions on player avatars. You can still send them when hidden.",
+  ],
+  [
+    "hoverSounds",
+    "Canvas hover sounds",
+    "Play a sound when you hover over tools, sizes or colors.",
+  ],
+  [
+    "countdownTicks",
+    "Countdown ticks",
+    "Hear the last five seconds of word selection and drawing.",
+  ],
+  [
+    "magnifyTools",
+    "Magnify canvas tools",
+    "Enlarge tools, sizes and colors under your mouse unless motion is reduced.",
+  ],
+  [
+    "autoChat",
+    "Open mobile chat automatically",
+    "Open chat when you start guessing. You can always tap the chat button.",
+  ],
+  [
+    "calm",
+    "Reduce motion",
+    "Limit animations and transitions. Your device’s motion preference also applies.",
+  ],
+] as const;
+
+export function Preferences() {
+  return (
+    <section className="settingsSheet">
+      <h2>Settings</h2>
+      <div>
+        {switches.map(([key, title, description]) => (
+          <label key={key}>
+            <span>
+              {title}
+              <small>{description}</small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label={title}
+              defaultChecked={
+                key === "quietReactions"
+                  ? localStorage[key] !== "1"
+                  : key === "calm"
+                    ? localStorage[key] === "1"
+                    : localStorage[key] !== "0"
+              }
+              onChange={(e) => {
+                const on = e.target.checked;
+                localStorage[key] = (key === "quietReactions" ? !on : on)
+                  ? "1"
+                  : "0";
+                if (key === "quietReactions") preferences();
+                if (key === "calm")
+                  document.documentElement.classList.toggle("calm", on);
+                cue(on ? "toggle-on" : "toggle-off");
+              }}
+            />
+          </label>
+        ))}
+      </div>
+    </section>
+  );
+}
 export function Guide() {
   const [index, set] = useState(0),
     chapter = chapters[index];
@@ -115,21 +218,7 @@ export function Guide() {
             <li key={s}>{s}</li>
           ))}
         </ol>
-        <label>
-          <input
-            type="checkbox"
-            defaultChecked={localStorage.calm === "1"}
-            onChange={(e) => {
-              cue(e.target.checked ? "toggle-on" : "toggle-off");
-              localStorage.calm = e.target.checked ? "1" : "0";
-              document.documentElement.classList.toggle(
-                "calm",
-                e.target.checked,
-              );
-            }}
-          />{" "}
-          Reduce motion
-        </label>
+
         <button
           className="yellow"
           onClick={() => {
@@ -202,8 +291,11 @@ export function Privacy() {
 export function Sound() {
   const [muted, U] = useState(localStorage.muted === "yes");
   function toggle() {
-    localStorage.muted = muted ? "no" : "yes";
+    const restore = muted || vol === 0;
+    if (!vol) localStorage.volume = localStorage.lastVolume || "70";
+    localStorage.muted = restore ? "no" : "yes";
     preferences();
+    if (restore) cue("toggle-on");
   }
   useEffect(() => {
     function sync() {
@@ -216,7 +308,7 @@ export function Sound() {
   const [open, O] = useState(false),
     [vol, V] = useState(Number(localStorage.volume ?? 70)),
     timer = useRef(0),
-    held = useRef(false);
+    root = useRef<HTMLDivElement>(null);
   function panel(next: boolean) {
     if (next !== open) {
       cue(next ? "expand" : "collapse", 0.28);
@@ -224,54 +316,87 @@ export function Sound() {
     }
   }
   const stop = () => clearTimeout(timer.current);
+  const touch = useRef(false);
   useEffect(() => stop, []);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) O(false);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [open]);
   return (
     <div
       className="soundControl"
+      ref={root}
+      onPointerEnter={(e) => {
+        stop();
+        touch.current = e.pointerType === "touch";
+        if (
+          e.pointerType === "mouse" &&
+          matchMedia("(hover:hover) and (pointer:fine)").matches
+        )
+          O(true);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse")
+          timer.current = window.setTimeout(() => O(false), 240);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          panel(false);
+          root.current?.querySelector("button")?.focus();
+        }
+      }}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) panel(false);
+        if (
+          !e.currentTarget.contains(e.relatedTarget) &&
+          !e.currentTarget.matches(":hover") &&
+          !(e.relatedTarget as Element | null)?.closest(".chat")
+        )
+          panel(false);
       }}
     >
       <button
-        aria-label="Toggle sound"
-        title="Sound · Hold for volume"
+        aria-label="Volume controls"
+        aria-expanded={open}
+        title="Volume"
         onContextMenu={(e) => e.preventDefault()}
-        onPointerDown={() => {
-          held.current = false;
-          timer.current = window.setTimeout(() => {
-            held.current = true;
-            panel(!open);
-          }, 450);
+        onPointerDown={(e) => {
+          touch.current = e.pointerType === "touch";
         }}
-        onPointerCancel={stop}
-        onPointerLeave={stop}
-        onPointerUp={stop}
-        onClick={(e) => {
-          if (held.current && e.detail) return;
-          if (open) panel(false);
-          else {
-            toggle();
-            if (muted) cue("toggle-on");
+        onClick={() => {
+          stop();
+          if (
+            touch.current ||
+            !matchMedia("(hover:hover) and (pointer:fine)").matches
+          ) {
+            panel(!open);
+            return;
           }
+          toggle();
         }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") panel(true);
-          if (e.key === "Escape") panel(false);
         }}
       >
         {muted || !vol ? <VolumeX /> : <Volume2 />}
       </button>
       {open && (
         <div>
-          <output>{vol}%</output>
+          <output>{muted ? 0 : vol}%</output>
           <input
             type="range"
             aria-label="Master volume"
-            value={vol}
+            value={muted ? 0 : vol}
             onChange={(e) => {
-              localStorage.volume = e.target.value;
-              V(+e.target.value);
-              if (muted && +e.target.value) toggle();
+              const n = Number(e.target.value);
+              if (n > 0) localStorage.lastVolume = String(n);
+              else if (vol > 0) localStorage.lastVolume = String(vol);
+              localStorage.volume = String(n);
+              localStorage.muted = n ? "no" : "yes";
               preferences(true);
             }}
           />

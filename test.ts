@@ -1,9 +1,9 @@
-import { packs } from "./packs.ts";
+import { packs, words } from "./data/human/site-data.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Socket } from "socket.io";
 import { Room, points, close, norm, customWords } from "./game.ts";
-import { words } from "./words.ts";
+
 import type { Player, View } from "./src/shared.ts";
 test("answers and near misses", () => {
   assert.equal(norm(" Red   FOX! "), "red fox");
@@ -413,4 +413,78 @@ test("Votes and returning to the lobby cue confirmed changes once", () => {
   assert.equal(outcome(accepted, accepted), undefined);
   assert.equal(outcome(accepted, v), "cancel");
   assert.equal(outcome({ ...v, phase: "end" }, v), "retry");
+});
+
+import { book } from "./data/bot/site-data.ts";
+import { svgPathProperties } from "svg-path-properties";
+
+test("site-data answers and bot strokes", () => {
+  for (const list of [
+    words.flat(),
+    ...Object.values(packs),
+    Object.keys(book),
+  ]) {
+    assert.ok(list.length >= 6);
+    assert.equal(new Set(list).size, list.length);
+    for (const word of list)
+      assert.match(word, /^(?=.{2,28}$)[a-z]+(?: [a-z]+)*$/);
+  }
+  for (const [answer, strokes] of Object.entries(book)) {
+    assert.ok(strokes.length > 0, answer);
+    for (const stroke of strokes) {
+      assert.match(stroke, /^(?:(?:[0-9]|1[0-9]) )?M[^Mm]+$/);
+      const path = new svgPathProperties(stroke.slice(stroke.indexOf("M")));
+      const length = path.getTotalLength();
+      assert.ok(Number.isFinite(length) && length > 0, answer);
+      for (let i = 0; i <= Math.ceil(length); i++) {
+        const { x, y } = path.getPointAtLength(Math.min(i, length));
+        assert.ok(
+          x >= 0 && x <= 100 && y >= 0 && y <= 100,
+          answer + " " + stroke,
+        );
+      }
+    }
+  }
+});
+test("Every word count works across recycled pools, manual selection and timeouts", () => {
+  for (let wordCount = 2; wordCount <= 6; wordCount++) {
+    const { r } = fixture();
+    r.configure({
+      ...r.settings,
+      wordCount,
+      rounds: 10,
+      only: true,
+      custom: "apple,banana,cat,dog,grape,tent",
+    });
+    r.configure({ ...r.settings, wordCount: 7 });
+    assert.equal(r.settings.wordCount, wordCount);
+    for (let i = 0; i < 8; i++) {
+      r.next();
+      const offered = [...r.choices];
+      assert.equal(new Set(offered.map(norm)).size, wordCount);
+      if (i % 2) r.tick(r.deadline);
+      else r.choose(wordCount - 1);
+      assert.ok(offered.includes(r.word));
+    }
+  }
+});
+
+test("silent reactions keep the animation but carry no sound request", () => {
+  const { r, players, views } = fixture();
+  const user = players[0];
+  const peer = r.sockets.get(user.id)!;
+  action(
+    r,
+    user,
+    peer,
+    [],
+    "expression",
+    { name: "Angry", silent: true },
+    r.turn,
+  );
+  assert.equal(views[1].players[0].reaction?.silent, true);
+  assert.equal(views[1].players[0].reaction?.name, "Angry");
+  user.reaction = undefined;
+  action(r, user, peer, [], "expression", "Crying", r.turn);
+  assert.equal(views[1].players[0].reaction?.silent, false);
 });

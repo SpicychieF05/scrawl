@@ -46,7 +46,7 @@ import { Choice } from "./Choice";
 import { drawing } from "./activity";
 import { SnowScene } from "./SnowScene";
 import chai from "./kullad.svg";
-import { Sound, Guide, Privacy, Footer } from "./Extras";
+import { Sound, Guide, Privacy, Footer, Preferences } from "./Extras";
 import { Share } from "./Share";
 import { fromChaiButton } from "./genie";
 import { FirstGame } from "./FirstGame";
@@ -212,7 +212,8 @@ function App() {
   }
   const [levels, levelsSet] = useState([0, 1, 2]),
     [count, countSet] = useState(1),
-    [rounds, roundsSet] = useState(1);
+    [rounds, roundsSet] = useState(1),
+    [wordCount, setWordCount] = useState(3);
   async function startPractice() {
     B(true);
     try {
@@ -229,6 +230,7 @@ function App() {
         look,
         levels.slice(0, count),
         rounds,
+        wordCount,
         (event, ...detail) =>
           events.dispatchEvent(new CustomEvent(event, { detail })),
       );
@@ -434,10 +436,22 @@ function App() {
       {!v && !solo && look[0] === 8 && look[2] === 5 && <SnowScene />}
       <header>
         <div className="row">
+          <button
+            className="openSettings"
+            aria-label="Settings"
+            title="Settings"
+            onClick={() => M("settings")}
+          >
+            <Gear />
+          </button>{" "}
           {v || solo ? (
-            <button onClick={() => M("leave")}>
+            <button
+              aria-label="Leave"
+              className="leaveGame"
+              onClick={() => M("leave")}
+            >
               <LogOut />
-              Leave
+              <span>Leave</span>
             </button>
           ) : (
             <button onClick={() => M("help")}>
@@ -608,6 +622,7 @@ function App() {
       {solo && (
         <main className="solo paper">
           <h2>Solo studio</h2>
+          <small className="keyTip">Hold F2 for shortcuts</small>
           <Board ink={practice} send={() => {}} solo />
         </main>
       )}
@@ -693,6 +708,15 @@ function App() {
               </label>
             ))}
             <label>
+              Word choices
+              <Choice
+                label="Word choices"
+                items={["2", "3", "4", "5", "6"]}
+                index={wordCount - 2}
+                change={(i) => setWordCount(i + 2)}
+              />
+            </label>{" "}
+            <label>
               Rounds
               <Choice
                 label="Rounds"
@@ -711,6 +735,16 @@ function App() {
           </div>
         </Modal>
       )}
+      {modal === "settings" && (
+        <Modal
+          close={() => {
+            if (v) cue("close");
+            M("");
+          }}
+        >
+          <Preferences />
+        </Modal>
+      )}
       {modal === "help" && (
         <Modal close={() => M("")}>
           <Guide />
@@ -719,7 +753,11 @@ function App() {
       {modal === "edit" && (
         <Modal close={() => M("")}>
           <h2>Your character</h2>
-          <Buddy look={look} />
+          <div
+            className={"hatPreview" + (look[2] === 5 ? " festiveChoice" : "")}
+          >
+            <Buddy look={look} />
+          </div>
           <div className="row kinds">
             {["Blob", "Kitty", "Bear"].map((n, i) => (
               <button
@@ -736,6 +774,7 @@ function App() {
             {colors.map((color, i) => (
               <button
                 key={color}
+                className={i === 8 ? "festiveChoice" : undefined}
                 aria-label={i === 8 ? "Christmas red" : "Color " + (i + 1)}
                 style={{ background: color }}
                 onClick={() => edit(0, i)}
@@ -781,16 +820,73 @@ function ChatBox({ v, slot }: { v: View; slot: HTMLSpanElement | null }) {
   const [open, setOpen] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const drawing = v.phase === "draw";
-  useLayoutEffect(() => {
-    if (open) field.current?.focus({ preventScroll: true });
-  }, [open]);
+  const guessing = drawing && v.me !== v.drawer;
+  useEffect(() => {
+    if (v.phase !== "lobby" || v.trial) return;
+    function volumeDone(e: Event) {
+      if (
+        (e.target as Element)?.closest?.(".soundControl") &&
+        !matchMedia("(max-width:660px)").matches
+      )
+        field.current?.focus({ preventScroll: true });
+    }
+    document.addEventListener("click", volumeDone);
+    return () => document.removeEventListener("click", volumeDone);
+  }, [v.phase, v.trial]);
+  const dismissed = useRef(false);
   function closeChat() {
+    dismissed.current = true;
     field.current?.blur();
     setOpen(false);
   }
+  useLayoutEffect(() => {
+    if (open) field.current?.focus({ preventScroll: true });
+  }, [open]);
   useEffect(() => {
-    if (!drawing) closeChat();
-  }, [drawing]);
+    const phone = matchMedia("(max-width:660px)");
+    function update() {
+      if (!drawing || !phone.matches) setOpen(false);
+      else if (guessing && !dismissed.current && localStorage.autoChat !== "0")
+        setOpen(true);
+    }
+    update();
+    phone.addEventListener("change", update);
+    return () => phone.removeEventListener("change", update);
+  }, [drawing, guessing]);
+  useEffect(() => {
+    if (!guessing || v.trial) return;
+    let frame = 0;
+    function restore() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (
+          document.querySelector("dialog[open]") ||
+          document.activeElement?.matches("textarea") ||
+          (matchMedia("(max-width:660px)").matches && !open)
+        )
+          return;
+        field.current?.focus({ preventScroll: true });
+      });
+    }
+    restore();
+    function escapeFocus(e: KeyboardEvent) {
+      if (e.key === "Escape") restore();
+    }
+    document.addEventListener("click", restore, true);
+    document.addEventListener("contextmenu", restore, true);
+    document.addEventListener("pointerup", restore, true);
+    document.addEventListener("keydown", escapeFocus, true);
+    window.addEventListener("focus", restore);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("click", restore, true);
+      document.removeEventListener("contextmenu", restore, true);
+      document.removeEventListener("pointerup", restore, true);
+      document.removeEventListener("keydown", escapeFocus, true);
+      window.removeEventListener("focus", restore);
+    };
+  }, [guessing, open, v.trial]);
   useEffect(() => {
     if (!open) return;
     const viewport = window.visualViewport;
@@ -950,6 +1046,7 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
           ["rounds", "Rounds", 1, 10],
           ["time", "Draw time", 30, 180],
           ["choiceTime", "Choose word", 5, 60],
+          ["wordCount", "Word choices", 2, 6],
           [
             "max",
             "Human seats",
@@ -983,14 +1080,24 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
       {host && (
         <div className="roomBots">
           <div className="row option">
-            Extra bots · {bots.length}/2
-            <button
-              disabled={bots.length >= 2}
-              aria-label="Add bot"
-              onClick={() => act("addBot", 0)}
-            >
-              +
-            </button>
+            Extra bots{" "}
+            <div className="row">
+              <button
+                aria-label="Remove last bot"
+                disabled={!bots.length}
+                onClick={() => act("kick", bots[bots.length - 1].id)}
+              >
+                −
+              </button>
+              <strong>{bots.length}/2</strong>
+              <button
+                disabled={bots.length >= 2}
+                aria-label="Add bot"
+                onClick={() => act("addBot", 0)}
+              >
+                +
+              </button>
+            </div>
           </div>
           {bots.map((p) => (
             <div className="row option" key={p.id}>
@@ -1009,19 +1116,18 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
               </button>
             </div>
           ))}
-          <small>
-            Two humans required. Bots draw from their own sketchbook.
-          </small>
+          <small>You need two people to start. Bots use their own words.</small>
         </div>
       )}
-      <label>
+      <label className="roomLock">
+        Lock once started
         <input
+          role="switch"
           type="checkbox"
           disabled={!host}
           checked={s.lock}
           onChange={() => change({ lock: !s.lock })}
-        />{" "}
-        Lock once started
+        />
       </label>
       {host && (
         <details
@@ -1072,7 +1178,7 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
               checked={s.only}
               onChange={() => change({ only: !s.only })}
             />{" "}
-            Only custom words (3+)
+            Only custom words ({s.wordCount}+)
           </label>
         </details>
       )}
@@ -1145,7 +1251,10 @@ function Character({
   }
   useEffect(() => cancel, []);
   const reaction = player.reaction;
-  const mood = reaction && reaction.until > now ? reaction.name : undefined;
+  const mood =
+    reaction && reaction.until > now && localStorage.animatedReactions !== "0"
+      ? reaction.name
+      : undefined;
   const avatar = <Buddy look={player.look} mood={mood} />;
   if (!own && (player.bot || current?.phase === "end")) return avatar;
   if (!own)
@@ -1232,7 +1341,12 @@ function Character({
                   key={name}
                   aria-label={name}
                   onClick={() => {
-                    act("expression", name);
+                    act(
+                      "expression",
+                      localStorage.quietReactions === "1"
+                        ? { name, silent: true }
+                        : name,
+                    );
                     setOpen(false);
                   }}
                 >
@@ -1273,7 +1387,8 @@ function Game({
     const key = v.turn + v.phase + left;
     if (tick.current !== key) {
       tick.current = key;
-      cue("progress-step", 0.26, 1 + (5 - left) * 0.05);
+      if (localStorage.countdownTicks !== "0")
+        cue("progress-step", 0.26, 1 + (5 - left) * 0.05);
     }
   }, [left, v.phase, v.turn, v.trial]);
   const artist = v.drawer === v.me,
@@ -1541,21 +1656,36 @@ function Game({
               <h2>
                 {artist ? "Choose a word" : drawer?.name + " is choosing…"}
               </h2>
-              {v.choices.map((word, i) => (
-                <button key={i} className="big" onClick={() => act("pick", i)}>
-                  {word}
-                </button>
-              ))}
+              <div
+                className={
+                  "wordMenu" + (v.choices.length > 3 ? " manyWords" : "")
+                }
+              >
+                {v.choices.map((word, i) => (
+                  <button
+                    key={i}
+                    className="big"
+                    onClick={() => act("pick", i)}
+                  >
+                    {word}
+                  </button>
+                ))}
+              </div>
             </div>
           ) : v.phase === "draw" ? (
             <>
               <small>
-                {artist
-                  ? "Your turn to draw"
-                  : (drawer?.name || "Artist") +
-                    " is drawing · " +
-                    v.mask.replace(/[^_a-z]/g, "").length +
-                    " letters"}
+                {artist ? (
+                  <>
+                    Your turn to draw
+                    <span className="keyTip"> · Hold F2 for shortcuts</span>
+                  </>
+                ) : (
+                  (drawer?.name || "Artist") +
+                  " is drawing · " +
+                  v.mask.replace(/[^_a-z]/g, "").length +
+                  " letters"
+                )}
               </small>
               <Board
                 key={v.turn}

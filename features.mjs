@@ -19,7 +19,8 @@ try {
         });
     };
     await p.goto(base);
-    await p.getByLabel("Toggle sound").click({ delay: 580 });
+    if (width === 375) await p.getByLabel("Volume controls").tap();
+    else await p.getByLabel("Volume controls").hover();
     await p.getByLabel("Master volume").fill("34");
     await snap("volume");
     await p.getByText("How to play").click();

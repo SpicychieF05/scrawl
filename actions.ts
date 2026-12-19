@@ -1,4 +1,4 @@
-import { Room, customWords, type Peer } from "./game.ts";
+import { Room, norm, customWords, type Peer } from "./game.ts";
 import {
   expressions,
   type Player,
@@ -47,9 +47,14 @@ export function action(
   if (["confirm", "veto", "ballot"].includes(kind) && typeof value === "string")
     return r.moderate(p, value, kind, now);
   if (r.trial) return;
-  if (kind === "expression" && expressions.includes(value as Expression)) {
+  if (kind === "expression") {
+    const request = value as { name?: unknown; silent?: boolean } | null;
+    const name = (
+      typeof value === "string" ? value : request?.name
+    ) as Expression;
+    if (!expressions.includes(name)) return;
     if (p.reaction && p.reaction.until > now + 3000) return;
-    p.reaction = { name: value as Expression, until: now + 3500 };
+    p.reaction = { name, until: now + 3500, silent: request?.silent === true };
     r.sync();
     return;
   }
@@ -74,7 +79,9 @@ export function action(
       kind === "pick" &&
       r.phase === "pick" &&
       typeof value === "number" &&
-      [0, 1, 2].includes(value)
+      Number.isInteger(value) &&
+      value >= 0 &&
+      value < r.choices.length
     )
       r.choose(value);
     if (kind === "ink" && r.phase === "draw") r.ink(value as Op);
@@ -100,6 +107,7 @@ export function action(
       value !== "rounds" &&
       value !== "time" &&
       value !== "choiceTime" &&
+      value !== "wordCount" &&
       value !== "max"
     )
       return;
@@ -121,8 +129,14 @@ export function action(
     r.remove(value);
   }
   if (kind === "start" && r.present.length >= 2) {
-    if (r.settings.only && customWords(r.settings.custom).length < 3)
-      return notice("Add at least three different words");
+    if (
+      r.settings.only &&
+      new Set(customWords(r.settings.custom).map(norm)).size <
+        r.settings.wordCount
+    )
+      return notice(
+        "Add at least " + r.settings.wordCount + " different words",
+      );
     r.set("starting", 3000);
   }
 }

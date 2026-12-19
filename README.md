@@ -40,7 +40,7 @@ Choose **Home Alone?** below Join room for a private match against one to three 
 - Hold right-click on another avatar for 800 ms, or long-press on touch. Repeat to withdraw. Each vote lasts 60 seconds. At least three players must be online.
 - When 60% of online players excluding the target vote to remove them (rounded up), play pauses for ten seconds. Any eligible player can select **Don’t** to cancel. Their name appears in the room and the target gets a two-minute cooldown.
 - Unanimous **Kick** confirmation or timer expiry removes the player. The room blocks that guest token until match end. A new browser identity can bypass this protection. The host also has a separate lobby removal control.
-- Hold your own avatar to tap or drag to a reaction. Hold the speaker for volume. Open **How to play** for the full guide and reduced motion setting.
+- Hold your own avatar to tap or drag to a reaction. Hover over the speaker for volume on desktop and click it to mute. On phones tap the speaker and slide to zero to mute. Open **Settings** for reaction sounds and reduced motion.
 
 ## Sharing
 
@@ -64,7 +64,7 @@ For local development, run `npm run dev` and open the URL printed by Vite. The m
 
 ## Game rules
 
-Create a room, share its link or six-character code, and set the round count, draw time and seats. Optional custom English prompts accept commas or newlines. Use three or more distinct prompts for custom-only games. Small custom pools repeat when exhausted. The host can lock an active game against new players. Joining mid-game permits immediate guesses and adds you to the drawing rotation next round.
+Create a room, share its link or six-character code, and set the round count, draw time and seats. Optional custom English prompts accept commas or newlines. Choose 2–6 word options (default 3). Custom-only games require at least that many distinct prompts. Small custom pools repeat when exhausted. The host can lock an active game against new players. Joining mid-game permits immediate guesses and adds you to the drawing rotation next round.
 
 The host can set word-choice time from 5 to 60 seconds in the lobby. It defaults to 15 seconds. Select one or more topics in Custom words & topics for a themed game. Topic packs recycle when exhausted. Custom-only mode overrides the topic filters. Hints reveal at 40% and 70% for five or more letters, plus 85% for eight or more. Correct guesses earn 100–500 based on remaining time. The artist earns up to 300 for coverage and 200 for speed. Ties use correct guesses then join order. Votes do not affect scores.
 
@@ -76,7 +76,7 @@ During a match, the last player left wins after any disconnect grace periods exp
 
 Zoom up to 10× at the cursor with the mouse wheel, or pinch around a detail with two fingers. Pan with two fingers or a right or middle mouse drag. Reset returns to the full drawing. Use the 1 px size for fine lines. Zoom is local to the artist.
 
-Pen P, brush B, pencil N, paintball A, eraser E (drag to rub out pixels, hold for 480 ms to remove one stroke), bucket G, mirror M, size [ and ], colors 1–9, undo Ctrl/Cmd+Z. Clear can be undone. Summaries compress pauses for replay. Save individual drawings as PNG or take a highlight sheet of up to six favorite drawings from the final results before the host resets.
+Pen P, brush B, pencil N, paintball A, eraser E (drag to rub out pixels, hold for 480 ms to remove one stroke), bucket G, mirror M, size [ and ], colors 1–0 and Shift+1–0, custom color C, sizes Q/W/R/T/Y/U, undo Z or Ctrl/Cmd+Z, clear Delete, reset zoom X, solo save S. Hold F2 to see the keys on the controls. Clear can be undone. Summaries compress pauses for replay. Save individual drawings as PNG or take a highlight sheet of up to six favorite drawings from the final results before the host resets.
 
 ## AI crawlers and source access
 
@@ -127,3 +127,9 @@ Scrawl is an independent drawing and guessing game inspired by skribbl.io. It is
 Choose Christmas red and the Santa hat on any character to unlock the snowy homepage. Tap the ornaments to burst them. In December the optional support postcard includes a Christmas greeting and a wish for the upcoming year. Other months use a regular card. Names can be edited or hidden before exporting. The 1600 × 1200 PNG is generated locally and excludes payment information. It does not verify a transfer.
 
 Live drawing updates the tab pencil at about 9 frames per second. Erasing, replay and reduced motion skip the animation. Background tabs may update less frequently.
+
+## Editing answers
+
+- Human turns use `data/human/site-data.ts`. Edit the three difficulty arrays or the named packs. Keep each phrase in one quoted string.
+- Bot turns in both modes use `data/bot/site-data.ts`. Every answer needs an ordered array of single-stroke SVG paths on a 100 × 100 grid. Start each path with M. An optional palette index from 0 to 19 followed by a space picks the ink.
+- Use 2–28 lowercase English letters and spaces, with a single space between words. Run `npm test` to check the lists and stroke geometry. Rebuild and redeploy for live changes.

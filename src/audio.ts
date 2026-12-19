@@ -28,6 +28,7 @@ export function cue(name: CueName, gain = 0.48, rate = 1) {
 export function hover(group: "tool" | "size" | "color", pointer: string) {
   if (
     pointer !== "mouse" ||
+    localStorage.hoverSounds === "0" ||
     performance.now() < hoverUntil ||
     !matchMedia("(min-width:721px) and (hover:hover) and (pointer:fine)")
       .matches
@@ -36,10 +37,10 @@ export function hover(group: "tool" | "size" | "color", pointer: string) {
   cue("hover", 0.15, { tool: 0.84, size: 1, color: 1.18 }[group]);
 }
 export function preferences(sample = false) {
+  if (!music && localStorage.quietReactions === "1") stopMedia();
   updateMedia();
   window.dispatchEvent(new Event("scrawl-volume"));
   if (!enabled() || !volume()) {
-    stopStroke();
     ui?.stopAll();
     if (!music) stopMedia();
   }
@@ -56,52 +57,8 @@ export function preferences(sample = false) {
     }
   }
 }
-let scratch: AudioBufferSourceNode | undefined,
-  fade: GainNode | undefined,
-  expiry = 0,
-  noise: AudioBuffer | undefined;
-export function stopStroke() {
-  clearTimeout(expiry);
-  if (scratch && fade && ctx) {
-    fade.gain.setTargetAtTime(0, ctx.currentTime, 0.005);
-    scratch.stop(ctx.currentTime + 0.03);
-  }
-  scratch = undefined;
-  fade = undefined;
-}
-export function friction(tool: string) {
-  if (
-    !ctx ||
-    ctx.state !== "running" ||
-    document.hidden ||
-    !enabled() ||
-    !volume() ||
-    !["pencil", "brush"].includes(tool)
-  )
-    return;
-  if (!scratch) {
-    noise ??= ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const data = noise.getChannelData(0);
-    if (!data[0])
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    scratch = ctx.createBufferSource();
-    scratch.buffer = noise;
-    scratch.loop = true;
-    const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.value = tool === "brush" ? 900 : 3300;
-    fade = ctx.createGain();
-    fade.gain.value = 0;
-    fade.gain.setTargetAtTime(volume() * 0.025, ctx.currentTime, 0.01);
-    scratch.connect(filter).connect(fade).connect(ctx.destination);
-    scratch.start();
-  }
-  clearTimeout(expiry);
-  expiry = window.setTimeout(stopStroke, 85);
-}
 function silence() {
   stopMedia();
-  stopStroke();
   ui?.stopAll();
 }
 export function installAudio() {
@@ -158,12 +115,10 @@ export function installAudio() {
     },
     { signal: abort.signal },
   );
-  window.addEventListener("blur", stopStroke, opts);
   document.addEventListener(
     "visibilitychange",
     () => {
       if (document.hidden) {
-        stopStroke();
         ui?.stopAll();
         if (!music) stopMedia();
       }
@@ -182,7 +137,7 @@ export function installAudio() {
       context = ctx;
     ui = undefined;
     ctx = undefined;
-    noise = undefined;
+
     await player?.destroy();
     await context?.close();
   }
@@ -276,11 +231,17 @@ export function outcome(old: View | null, v: View): CueName | undefined {
 }
 export function announce(old: View | null, v: View) {
   const sound = outcome(old, v);
-  if (old?.phase === "draw" && v.phase !== "draw") stopStroke();
   if (old && v.phase === "end" && old.phase !== "end") stopMedia();
   if (sound === "reaction" && old) {
     const reaction = newReaction(old, v);
-    if (reaction && !document.hidden && enabled() && volume())
+    if (
+      reaction &&
+      !reaction.silent &&
+      localStorage.quietReactions !== "1" &&
+      !document.hidden &&
+      enabled() &&
+      volume()
+    )
       playMedia(nextClip(reaction.name), false);
     return;
   }

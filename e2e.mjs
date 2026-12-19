@@ -157,6 +157,11 @@ try {
   await b.locator('[data-mood="Angry"]').waitFor();
   await snap(c, "mobileLobby");
   await snap(a, "lobby");
+  const options = a.locator(".option").filter({ hasText: "Word choices" });
+  for (let n = 4; n <= 6; n++) {
+    await options.locator("button").last().click();
+    await options.getByText(String(n), { exact: true }).waitFor();
+  }
   await a.getByText("Start game").click();
   const guess = async (p, text) => {
     if (p === c && (await p.locator(".chatFab").isVisible())) {
@@ -183,10 +188,11 @@ try {
   for (const artist of users) {
     const [first, last] = users.filter((p) => p !== artist);
     const word = await artist
-      .locator(".center > button.big")
+      .locator(".wordMenu > button.big")
       .first()
       .innerText();
-    await artist.locator(".center > button.big").first().click();
+    assert.equal(await artist.locator(".wordMenu > button.big").count(), 6);
+    await artist.locator(".wordMenu > button.big").first().click();
     const canvas = artist.locator("canvas");
     await canvas.waitFor();
     await snap(artist, artist === c ? "mobileDraw" : "drawing");
@@ -196,6 +202,42 @@ try {
       ),
     );
     if (artist === a) {
+      await c.locator(".chatOpen").waitFor();
+      await c.locator(".hideChat").tap();
+      await c.locator(".chatFab").waitFor();
+      const speaker = b.getByLabel("Volume controls");
+      await speaker.hover();
+      const slider = b.getByLabel("Master volume");
+      await slider.waitFor();
+      await speaker.click();
+      await b.waitForFunction(
+        () => document.activeElement === document.querySelector(".chat input"),
+      );
+      await speaker.click();
+      await slider.click();
+      await b.waitForFunction(
+        () => document.activeElement === document.querySelector(".chat input"),
+      );
+      await b.locator("canvas").click();
+      await b.waitForFunction(
+        () => document.activeElement === document.querySelector(".chat input"),
+      );
+      await artist.keyboard.down("F2");
+      await artist.locator(".showKeys").waitFor();
+      await snap(artist, "bindings");
+      await artist.keyboard.up("F2");
+      await artist.locator(".showKeys").waitFor({ state: "detached" });
+      await artist.keyboard.press("Shift+0");
+      assert.equal(
+        await artist.locator(".palette .selected").getAttribute("data-key"),
+        "⇧0",
+      );
+      await artist.keyboard.press("u");
+      assert.equal(
+        await artist.locator(".sizes .active").getAttribute("data-key"),
+        "U",
+      );
+      await artist.keyboard.press("w");
       await artist.locator("input[type=color]").fill("#aa37cf");
       for (const [i, key] of [..."pbna"].entries()) {
         await artist.keyboard.press(key);

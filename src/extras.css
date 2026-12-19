@@ -491,7 +491,7 @@ dialog:has(.expressions) > .close {
   .toolbar [title]:hover {
     z-index: 10;
   }
-  .toolbar [title]:hover:after {
+  .board:not(.showKeys) .toolbar [title]:hover:after {
     position: absolute;
     content: attr(title);
     bottom: 110%;

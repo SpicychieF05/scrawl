@@ -57,7 +57,7 @@ export const expressions = ["Angry", "Crying", "Vomiting", "Confused"] as const;
 export type Expression = (typeof expressions)[number];
 export type Player = {
   bot?: string;
-  reaction?: { name: Expression; until: number };
+  reaction?: { name: Expression; until: number; silent?: boolean };
   id: string;
   name: string;
   look: number[];
@@ -74,6 +74,7 @@ export type Art = {
 };
 export type Settings = {
   choiceTime: number;
+  wordCount: number;
   topics: Topic[];
   rounds: number;
   time: number;
@@ -117,6 +118,7 @@ export type View = {
 };
 export const initial: Settings = {
   choiceTime: 15,
+  wordCount: 3,
   topics: [],
   rounds: 3,
   time: 80,

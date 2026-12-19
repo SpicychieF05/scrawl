@@ -1443,9 +1443,6 @@ header .roomShare button svg {
     padding-inline: 4px;
     gap: 2px;
   }
-  header:has(.roomShare) > .row:first-child > button svg {
-    display: none;
-  }
 }
 
 .status .clockSpace {

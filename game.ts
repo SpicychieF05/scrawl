@@ -24,8 +24,8 @@ import {
   type Op,
 } from "./src/shared.ts";
 import { topics } from "./src/shared.ts";
-import { packs } from "./packs.ts";
-import { words } from "./words.ts";
+import { packs, words } from "./data/human/site-data.ts";
+
 export const norm = (s: string) =>
   s
     .toLowerCase()
@@ -327,6 +327,8 @@ export class Room {
   configure(s: Settings) {
     if (
       !s ||
+      !limit(s.wordCount, 6) ||
+      s.wordCount < 2 ||
       !limit(s.choiceTime, 60) ||
       s.choiceTime < 5 ||
       s.choiceTime % 5 ||
@@ -345,6 +347,7 @@ export class Room {
     )
       return;
     this.settings = {
+      wordCount: s.wordCount,
       choiceTime: s.choiceTime,
       topics: [...new Set(s.topics)],
       rounds: s.rounds,
@@ -398,44 +401,31 @@ export class Room {
     const custom = customWords(this.settings.custom);
     this.choices = [];
     const themed = this.settings.topics.flatMap((t) => packs[t]);
-    const poolWords = this.settings.only
+    const restricted = this.settings.only
       ? custom
       : themed.length
         ? [...themed, ...custom]
-        : [];
-    for (const group of words) {
-      if (poolWords.length) {
-        const remaining = poolWords.filter(
-          (w) => !this.choices.some((c) => norm(c) === norm(w)),
-        );
-        let fresh = remaining.filter((w) => !this.used.has(norm(w)));
-        if (!fresh.length) {
-          this.used.clear();
-          for (const c of this.choices) this.used.add(norm(c));
-          fresh = remaining;
-        }
-        const chosen = sample(
-          fresh.length
-            ? fresh
-            : poolWords.filter((w) => !this.choices.includes(w)),
-        );
-        this.choices.push(chosen);
-        this.used.add(norm(chosen));
-        continue;
+        : null;
+    const all = restricted ?? [...words.flat(), ...custom];
+    const offered = new Set<string>();
+    for (let i = 0; i < this.settings.wordCount; i++) {
+      const preferred =
+        restricted ??
+        (i === 0 && custom.length ? custom : words[i % words.length]);
+      const available = (w: string) =>
+        !offered.has(norm(w)) && !this.used.has(norm(w));
+      let pool = preferred.filter(available);
+      if (!pool.length) pool = all.filter(available);
+      if (!pool.length) {
+        this.used.clear();
+        for (const key of offered) this.used.add(key);
+        pool = all.filter(available);
       }
-      const available = (arr: string[]) =>
-        arr.filter((w) => !this.used.has(norm(w)) && !this.choices.includes(w));
-      let pool = available(
-        this.settings.only || (!this.choices.length && custom.length)
-          ? custom
-          : group,
-      );
-      if (!pool.length)
-        pool = available(this.settings.only ? custom : words.flat());
-      if (!pool.length) pool = custom.filter((w) => !this.choices.includes(w));
-      const w = sample(pool);
-      this.choices.push(w);
-      this.used.add(norm(w));
+      if (!pool.length) break;
+      const chosen = sample(pool);
+      this.choices.push(chosen);
+      offered.add(norm(chosen));
+      this.used.add(norm(chosen));
     }
     this.set("pick", this.settings.choiceTime * 1000);
   }
@@ -597,7 +587,8 @@ export class Room {
     } else this.lone = 0;
     if (now >= this.deadline) {
       if (this.phase === "starting") this.next();
-      else if (this.phase === "pick") this.choose(randomInt(3));
+      else if (this.phase === "pick")
+        this.choose(randomInt(this.choices.length));
       else if (this.phase === "draw") this.summary();
       else if (this.phase === "summary") {
         if (!this.online.length) return;

@@ -53,17 +53,25 @@ try {
     await p.mouse.move(canvas.x + 50, canvas.y + 60);
     await p.mouse.down();
     await p.mouse.move(canvas.x + 110, canvas.y + 90, { steps: 5 });
-    assert.equal((await stats()).loops, 1);
+    assert.equal((await stats()).loops, 0);
     await p.mouse.up();
     assert.equal((await stats()).loops, 0);
-    const mute = p.getByLabel("Toggle sound");
+    const mute = p.getByLabel("Volume controls");
     const n = (await stats()).shots;
     await mute.hover();
     await p.waitForTimeout(230);
     assert.equal((await stats()).shots, n);
-    await mute.click();
+    if (mobile) await mute.tap();
+    else await p.getByLabel("Master volume").waitFor();
+    await p.locator(".soundControl button").evaluate((b) => {
+      if (b.parentElement.querySelectorAll("button").length !== 1)
+        throw Error("extra mute button");
+    });
+    if (mobile) await p.getByLabel("Master volume").fill("0");
+    else await mute.click();
+    const afterOpen = (await stats()).shots;
     await p.getByTitle("Brush (B)").click();
-    assert.equal((await stats()).shots, n);
+    assert.equal((await stats()).shots, afterOpen);
     assert.equal((await stats()).contexts, 1);
     await p.reload();
     await solo.click();
@@ -72,7 +80,7 @@ try {
     const slider = p.getByLabel("Master volume");
     await slider.press("ArrowRight");
     assert.equal((await stats()).shots, 1);
-    assert.equal(await p.evaluate(() => localStorage.volume), "71");
+    assert.equal(await p.evaluate(() => localStorage.volume), "1");
     await p.goto(process.env.BASE_URL);
     await p.locator(".botEntry").click();
     await p.waitForTimeout(240);
@@ -118,6 +126,41 @@ try {
       bounds.x >= word.x + word.width - 1 &&
         bounds.x + bounds.width <= p.viewportSize().width,
       JSON.stringify({ word, bounds }),
+    );
+    await p.goto(process.env.BASE_URL);
+    const gear = p.getByRole("button", { name: "Settings", exact: true });
+    const options = [
+      "Canvas hover sounds",
+      "Countdown ticks",
+      "Magnify canvas tools",
+      "Open mobile chat automatically",
+      "Animated reactions",
+    ];
+    await gear.click();
+    for (const name of options) {
+      const toggle = p.getByRole("switch", { name, exact: true });
+      assert.ok(await toggle.isChecked(), name);
+      await toggle.click();
+    }
+    await p.reload();
+    await gear.click();
+    for (const name of options) {
+      assert.equal(
+        await p.getByRole("switch", { name, exact: true }).isChecked(),
+        false,
+        name,
+      );
+    }
+    await p.keyboard.press("Escape");
+    await solo.click();
+    await p.waitForTimeout(350);
+    const quiet = await stats();
+    await pen.hover();
+    await p.waitForTimeout(150);
+    assert.equal((await stats()).shots, quiet.shots);
+    assert.equal(
+      await pen.evaluate((el) => el.style.getPropertyValue("--dock")),
+      "",
     );
     assert.deepEqual(errors, []);
     console.log("Audio pass", mobile ? "mobile" : "desktop");

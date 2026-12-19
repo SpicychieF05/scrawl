@@ -42,7 +42,7 @@ try {
       [host, guest],
       [guest, host],
     ]) {
-      const choice = a.locator(".center > button.big").first();
+      const choice = a.locator(".wordMenu > button.big").first();
       const word = await choice.innerText();
       await choice.click();
       await b.getByPlaceholder("Type a guess…").fill(word);

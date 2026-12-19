@@ -103,6 +103,7 @@ export class RoomObject extends DurableObject<Env> {
     }
     const r = (this.room = Object.assign(new Room(state.code), {
       ...state,
+      settings: { ...state.settings, wordCount: state.settings.wordCount ?? 3 },
       keys: new Map(state.keys),
       used: new Set(state.used),
       ops: drawings.get(state.turn) ?? [],

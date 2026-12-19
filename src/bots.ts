@@ -6,10 +6,17 @@ export function practice(
   look: number[],
   levels: number[],
   rounds: number,
+  wordCount: number,
   emit: Peer["emit"],
 ) {
   const r = new BotRoom("");
-  r.settings = { ...r.settings, max: levels.length + 1, rounds, time: 40 };
+  r.settings = {
+    ...r.settings,
+    max: levels.length + 1,
+    rounds,
+    wordCount,
+    time: 40,
+  };
   const host: Peer = {
     emit: (event, ...args) => emit(event, ...structuredClone(args)),
     disconnect() {},

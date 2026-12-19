@@ -1,4 +1,4 @@
-import { cue, hover, stopStroke, friction } from "./audio";
+import { cue, hover } from "./audio";
 import { memo, useEffect, useState, useRef, type PointerEvent } from "react";
 import {
   Pipette,
@@ -212,6 +212,9 @@ export class Ink {
     cue("complete");
   }
 }
+const sizeKeys = "QWRTYU";
+const toolKeys = ["P", "B", "N", "A", "E", "G", "M", "Z", "Del"];
+const colorKey = (i: number) => (i >= 10 ? "⇧" : "") + ((i + 1) % 10);
 const tools = [
   ["pen", PenTool, "Pen (P)"],
   ["brush", Paintbrush, "Brush (B)"],
@@ -234,6 +237,7 @@ export const Board = memo(function Board({
   solo?: boolean;
   chatSlot?: (el: HTMLSpanElement | null) => void;
 }) {
+  const [keys, showKeys] = useState(false);
   const [tool, T] = useState<Op["tool"]>("pen"),
     [color, C] = useState<Op["color"]>(0),
     [custom, setCustom] = useState("#843af4"),
@@ -261,7 +265,6 @@ export const Board = memo(function Board({
   }
   function flush(stop = false) {
     if (stop) {
-      stopStroke();
       commitEraser();
     }
     if (hold.current !== null) return;
@@ -305,7 +308,6 @@ export const Board = memo(function Board({
     ink.connect(ref.current);
     const timer = setInterval(() => flush(), 50);
     return () => {
-      stopStroke();
       clearInterval(timer);
       if (hold.current !== null) clearTimeout(hold.current);
       hold.current = null;
@@ -314,39 +316,84 @@ export const Board = memo(function Board({
     };
   }, [ink]);
   useEffect(() => {
+    if (!send) return;
     function key(e: KeyboardEvent) {
       if (
-        !send ||
+        e.isComposing ||
         document.querySelector("dialog[open]") ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLInputElement && e.target.type !== "color")
       )
         return;
       const k = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && k === "z") {
+      if (e.altKey) return;
+      if (e.ctrlKey || e.metaKey) {
+        if (k === "z" && !e.shiftKey) {
+          e.preventDefault();
+          select("undo");
+        }
+        return;
+      }
+      if (k === "f2") {
         e.preventDefault();
-        select("undo");
-      } else if (!e.ctrlKey && !e.metaKey) {
-        if ("pbnaegm".includes(k)) select(tools["pbnaegm".indexOf(k)][0]);
-        if (k === "[" || k === "]") {
-          if (k === "[" ? size > 0 : size < sizes.length - 1) cue("select");
-          S(
-            Math.max(
-              0,
-              Math.min(sizes.length - 1, size + (k === "]" ? 1 : -1)),
-            ),
-          );
-        }
-        if (/^[1-9]$/.test(k) && color !== +k - 1) {
-          cue("select");
-          C(+k - 1);
-        }
+        showKeys(true);
+        return;
+      }
+      const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
+      if (digit) {
+        const i = ((Number(digit[1]) + 9) % 10) + (e.shiftKey ? 10 : 0);
+        cue("select");
+        C(i);
+        if (tool === "eraser") T("pen");
+        return;
+      }
+      if (e.shiftKey) return;
+      const t = toolKeys.indexOf(k === "delete" ? "Del" : k.toUpperCase());
+      if (t >= 0) {
+        if (!e.repeat) select(tools[t][0]);
+        return;
+      }
+      if (k === "c" && !e.repeat) {
+        picker.current?.click();
+        return;
+      }
+      if (k === "s" && solo && !e.repeat) {
+        ink.save("Scrawl");
+        return;
+      }
+      if (k === "x" && zoom > 1) {
+        moveView(1, 0, 0);
+        cue("back");
+        return;
+      }
+      const n = k.length === 1 ? sizeKeys.indexOf(k.toUpperCase()) : -1;
+      if (n >= 0 || k === "[" || k === "]") {
+        const next =
+          n >= 0
+            ? n
+            : Math.max(
+                0,
+                Math.min(sizes.length - 1, size + (k === "]" ? 1 : -1)),
+              );
+        if (next !== size) cue("select");
+        S(next);
       }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-
+  useEffect(() => {
+    const hide = () => showKeys(false);
+    const up = (e: KeyboardEvent) => {
+      if (e.key === "F2") hide();
+    };
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", hide);
+    return () => {
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", hide);
+    };
+  }, []);
   const [zoom, Z] = useState(1);
   const view = useRef({ x: 0, y: 0, z: 1 });
   const fingers = useRef(new Map<number, { x: number; y: number }>());
@@ -533,7 +580,6 @@ export const Board = memo(function Board({
       if (hold.current !== null && d < (6 * 800) / b.width) return;
       if (o.tool === "paintball" && d < sizes[o.size] * 1.7 + 10) return;
       commitEraser();
-      if (d > 0) friction(o.tool);
       drawing(o);
       ink.add({
         ...o,
@@ -545,7 +591,7 @@ export const Board = memo(function Board({
     }
   }
   return (
-    <div className="board">
+    <div className={keys ? "board showKeys" : "board"}>
       <div className={send ? "zoomFrame" : "unzoomed"}>
         <canvas
           ref={ref}
@@ -563,6 +609,7 @@ export const Board = memo(function Board({
         {send && zoom > 1 && (
           <button
             className="zoomReset"
+            data-key="X"
             title="Reset zoom"
             onClick={() => {
               moveView(1, 0, 0);
@@ -584,6 +631,7 @@ export const Board = memo(function Board({
               return;
             const bar = e.currentTarget;
             if (
+              localStorage.magnifyTools === "0" ||
               document.documentElement.classList.contains("calm") ||
               matchMedia("(prefers-reduced-motion: reduce)").matches
             )
@@ -618,13 +666,14 @@ export const Board = memo(function Board({
           }
         >
           <div className="row">
-            {tools.map(([v, I, label]) => (
+            {tools.map(([v, I, label], idx) => (
               <button
                 key={v}
                 onPointerEnter={(e) => {
                   if (!["undo", "clear"].includes(v))
                     hover("tool", e.pointerType);
                 }}
+                data-key={toolKeys[idx]}
                 title={label}
                 aria-label={label}
                 className={tool === v ? "active" : ""}
@@ -634,7 +683,11 @@ export const Board = memo(function Board({
               </button>
             ))}
             {solo && (
-              <button title="Save PNG" onClick={() => ink.save("Scrawl")}>
+              <button
+                data-key="S"
+                title="Save PNG"
+                onClick={() => ink.save("Scrawl")}
+              >
                 <Download />
               </button>
             )}
@@ -643,6 +696,7 @@ export const Board = memo(function Board({
               {sizes.map((n, i) => (
                 <button
                   key={n}
+                  data-key={sizeKeys[i]}
                   onPointerEnter={(e) => hover("size", e.pointerType)}
                   title={n + " px · [ / ]"}
                   className={i === size ? "active" : ""}
@@ -663,7 +717,8 @@ export const Board = memo(function Board({
             {palette.map((v, i) => (
               <button
                 key={v}
-                title={v + (i < 9 ? " (" + (i + 1) + ")" : "")}
+                data-key={colorKey(i)}
+                title={v + " (" + colorKey(i) + ")"}
                 onPointerEnter={(e) => hover("color", e.pointerType)}
                 aria-label={"Ink " + v}
                 style={{ background: v }}
@@ -676,6 +731,7 @@ export const Board = memo(function Board({
               />
             ))}
             <label
+              data-key="C"
               title="Custom color"
               onPointerEnter={(e) => hover("color", e.pointerType)}
               className={

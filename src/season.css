@@ -573,7 +573,8 @@ dialog.postcard {
 }
 
 .roomBots {
-  width: 100%;
+  display: grid;
+  gap: 8px;
 }
 .roomBots small {
   display: block;
@@ -699,5 +700,213 @@ dialog.postcard {
   }
   .support header .backGame {
     padding-inline: 8px;
+  }
+}
+
+.soundControl > div::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  height: 14px;
+  width: 100%;
+}
+.wordMenu {
+  display: grid;
+  gap: 12px;
+  width: min(340px, 100%);
+}
+.wordMenu.manyWords {
+  width: min(530px, 100%);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wordMenu button.big {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  padding: 10px;
+}
+@media (max-width: 660px) {
+  .wordMenu button.big {
+    font-size: 16px;
+    padding: 8px;
+  }
+}
+.keyTip {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .keyTip {
+    display: inline;
+    font-size: 12px;
+    color: var(--pop);
+  }
+  .solo .keyTip {
+    margin-top: -10px;
+  }
+  .showKeys .toolbar [data-key] {
+    position: relative;
+  }
+  .showKeys [data-key]::after {
+    content: attr(data-key);
+    display: grid;
+    place-items: center;
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: max-content;
+    box-sizing: border-box;
+    translate: none;
+    transform: none;
+    pointer-events: none;
+    z-index: 4;
+    background: #292040;
+    color: white;
+    border: 1px solid white;
+    border-radius: 5px;
+    font: 800 11px/1 system-ui;
+    min-width: 18px;
+    height: 19px;
+    padding: 0 2px;
+    opacity: 1;
+  }
+}
+
+.roomLock,
+.settingsSheet label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+  text-align: left;
+}
+.roomLock {
+  font-size: 18px;
+}
+.app input[role="switch"] {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border: 2px solid var(--line);
+  background: var(--soft);
+  border-radius: 20px;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+}
+.app input[role="switch"]::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  top: 3px;
+  left: 3px;
+  background: var(--ink);
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+.app input[role="switch"]:checked {
+  background: #7350d8;
+}
+.app input[role="switch"]:checked::before {
+  transform: translateX(20px);
+  background: white;
+}
+.app input[role="switch"]:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+dialog:has(.settingsSheet) {
+  width: min(530px, 95%);
+  padding: 20px 16px;
+}
+.settingsSheet > div {
+  max-height: calc(90dvh - 112px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 10px 6px;
+}
+.settingsSheet label {
+  font-size: 17px;
+  border-top: 2px dashed var(--edge);
+  padding: 10px 0;
+}
+.settingsSheet small,
+.roomBots small {
+  display: block;
+  line-height: 1.4;
+  font-size: 14px;
+  font-weight: 700;
+}
+.settingsSheet small {
+  margin-top: 4px;
+}
+.settingsSheet label:last-child {
+  padding-bottom: 0;
+}
+.hatPreview {
+  width: fit-content;
+  margin: auto;
+}
+.festiveChoice {
+  position: relative;
+}
+.festiveChoice::after {
+  content: "★";
+  position: absolute;
+  top: -13px;
+  right: -7px;
+  color: #ffe044;
+  font-size: 20px;
+  line-height: 1;
+  -webkit-text-stroke: 1px #61370b;
+  filter: drop-shadow(0 0 4px #ffbc11);
+  pointer-events: none;
+}
+.hatPreview.festiveChoice::after {
+  top: 2%;
+  right: 14%;
+  font-size: 30px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .soundControl > div:before {
+    height: 16px;
+  }
+}
+@media (max-width: 465px) {
+  header:has(.roomShare) .leaveGame span {
+    display: none;
+  }
+
+  header:has(.roomShare) .leaveGame {
+    padding: 8px;
+  }
+  .roomLock {
+    font-size: 15px;
+  }
+  .roomBots small {
+    font-size: 13px;
+  }
+}
+@media (max-width: 365px) {
+  .app header:has(.roomShare) button:has(svg) {
+    width: 32px;
+    padding-inline: 3px;
+  }
+  .app header:has(.roomShare) .roomShare button {
+    width: 27px;
+  }
+  .app header:has(.roomShare) .row {
+    gap: 3px;
+  }
+  .app header:has(.roomShare) {
+    gap: 2px;
+    padding-inline: 4px;
+  }
+  .app header .openSettings {
+    flex-shrink: 0;
   }
 }
