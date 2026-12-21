@@ -15,6 +15,14 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { palette, sizes, type Op, type Art } from "./shared";
+import {
+  MirrorGuides,
+  mirrorAxes,
+  reflections,
+  geometry,
+  type Direction,
+  type GuideRef,
+} from "./Mirror";
 import { drawing } from "./activity";
 export class Ink {
   ops: Op[] = [];
@@ -187,18 +195,19 @@ export class Ink {
       return;
     }
     ctx.lineWidth = sizes[size];
-    for (const flip of tool === "mirror" ? [false, true] : [false]) {
-      const x = (i: number) => (flip ? 799 - p[i] : p[i]);
+    for (const [mx, my] of reflections(o)) {
+      const x = (i: number) => (mx === undefined ? p[i] : mx - p[i]);
+      const y = (i: number) => (my === undefined ? p[i] : my - p[i]);
       if (o.start) {
         ctx.beginPath();
-        ctx.arc(x(0), p[1], sizes[size] / 2, 0, 2 * Math.PI);
+        ctx.arc(x(0), y(1), sizes[size] / 2, 0, 2 * Math.PI);
         ctx.fill();
       }
 
       for (let i = 2; i < p.length; i += 2) {
         ctx.beginPath();
-        ctx.moveTo(x(i - 2), p[i - 1]);
-        ctx.lineTo(x(i), p[i + 1]);
+        ctx.moveTo(x(i - 2), y(i - 1));
+        ctx.lineTo(x(i), y(i + 1));
         ctx.stroke();
       }
     }
@@ -251,6 +260,21 @@ export const Board = memo(function Board({
     input.addEventListener("change", commit);
     return () => input.removeEventListener("change", commit);
   }, [!!send]);
+  const guides = useRef<GuideRef>(null);
+  const [direction, setDirection] = useState<Direction>("Vertical");
+  const [axes, setAxes] = useState({ x: 0.5, y: 0.5 });
+  const [menu, setMenu] = useState(false);
+  const longPress = useRef(0),
+    held = useRef(false),
+    preview = useRef(false);
+  function openMirror() {
+    clearTimeout(longPress.current);
+    held.current = true;
+    flush(true);
+    T("mirror");
+    setMenu(true);
+  }
+  useEffect(() => () => clearTimeout(longPress.current), []);
   const pending = useRef<Op | null>(null);
   const ref = useRef<HTMLCanvasElement>(null);
   const emit = useRef(send);
@@ -277,6 +301,7 @@ export const Board = memo(function Board({
   }
   function select(t: Op["tool"]) {
     flush(true);
+    setMenu(false);
     if (t === "clear" || t === "undo") {
       if (!ink.ops.length) return;
       const o = {
@@ -326,6 +351,7 @@ export const Board = memo(function Board({
       )
         return;
       const k = e.key.toLowerCase();
+      if (k === "escape") setMenu(false);
       if (e.altKey) return;
       if (e.ctrlKey || e.metaKey) {
         if (k === "z" && !e.shiftKey) {
@@ -416,6 +442,7 @@ export const Board = memo(function Board({
     view.current = { x: tx, y: ty, z };
     canvas.style.transform =
       "translate(" + tx + "px," + ty + "px) scale(" + z + ")";
+    guides.current?.refresh();
     Z(z);
   }
   useEffect(() => {
@@ -448,7 +475,12 @@ export const Board = memo(function Board({
   }
   function start(e: PointerEvent<HTMLCanvasElement>) {
     if (!send) return;
+    if (menu) {
+      setMenu(false);
+      return;
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
+    guides.current?.point(e);
     const pt = { x: e.clientX, y: e.clientY };
     if (e.pointerType !== "touch") {
       if (e.button === 1 || e.button === 2) {
@@ -459,6 +491,8 @@ export const Board = memo(function Board({
     }
     fingers.current.set(e.pointerId, pt);
     if (fingers.current.size > 1) {
+      preview.current = false;
+      guides.current?.point(null);
       pinching.current = true;
       touching.current = null;
       clearTimeout(delayed.current);
@@ -471,10 +505,18 @@ export const Board = memo(function Board({
       return;
     }
     touching.current = e;
+    if (tool === "mirror")
+      delayed.current = window.setTimeout(() => {
+        touching.current = null;
+        preview.current = true;
+        navigator.vibrate?.(12);
+      }, 300);
     if (tool === "eraser") delayed.current = window.setTimeout(beginTouch, 110);
   }
   function move(e: PointerEvent<HTMLCanvasElement>) {
     const pt = { x: e.clientX, y: e.clientY };
+    if (!pinching.current) guides.current?.point(e);
+    if (preview.current) return;
     if (pan.current) {
       const prev = pan.current;
       pan.current = pt;
@@ -508,6 +550,9 @@ export const Board = memo(function Board({
     pointer(e);
   }
   function end(e: PointerEvent<HTMLCanvasElement>) {
+    preview.current = false;
+    if (e.pointerType === "touch" || e.type === "pointercancel")
+      guides.current?.point(null);
     if (e.type === "pointerup" && !pinching.current) beginTouch();
     else {
       touching.current = null;
@@ -520,25 +565,12 @@ export const Board = memo(function Board({
   }
   function pointer(e: PointerEvent<HTMLCanvasElement>) {
     if (!send || !e.isPrimary) return;
-    const b = ref.current!.getBoundingClientRect();
-    const height = ink.ops.length
-      ? ink.height
-      : Math.max(240, Math.min(1600, Math.round((800 * b.height) / b.width)));
-    const scale = Math.min(b.width / 800, b.height / height);
-    const left = b.left + (b.width - 800 * scale) / 2,
-      top = b.top + (b.height - height * scale) / 2;
-    if (
-      e.type === "pointerdown" &&
-      (e.clientX < left ||
-        e.clientX > left + 800 * scale ||
-        e.clientY < top ||
-        e.clientY > top + height * scale)
-    )
-      return;
-    const point = [
-      Math.min(799, Math.max(0, Math.floor((e.clientX - left) / scale))),
-      Math.min(height - 1, Math.max(0, Math.floor((e.clientY - top) / scale))),
-    ];
+    const { b, height, locate } = geometry(
+      ref.current!,
+      ink.ops.length ? ink.height : undefined,
+    );
+    const { inside, point } = locate(e);
+    if (e.type === "pointerdown" && !inside) return;
     if (e.type === "pointerdown") {
       if (e.button !== 0) return;
       const op = {
@@ -546,6 +578,7 @@ export const Board = memo(function Board({
         tool,
         color,
         size,
+        ...(tool === "mirror" && mirrorAxes(direction, axes, height)),
         points: point,
         start: true,
         t: 0,
@@ -601,11 +634,27 @@ export const Board = memo(function Board({
           data-tool={send ? tool : undefined}
           onPointerDown={start}
           onPointerMove={move}
+          onPointerLeave={() => guides.current?.point(null)}
           onPointerUp={end}
           onPointerCancel={end}
           onContextMenu={(e) => e.preventDefault()}
           onLostPointerCapture={end}
         />
+        {send && tool === "mirror" && (
+          <MirrorGuides
+            ref={guides}
+            canvas={ref}
+            ink={ink}
+            color={typeof color === "string" ? color : palette[color]}
+            width={sizes[size]}
+            direction={direction}
+            axes={axes}
+            setAxes={setAxes}
+            menu={menu}
+            close={() => setMenu(false)}
+            choose={setDirection}
+          />
+        )}
         {send && zoom > 1 && (
           <button
             className="zoomReset"
@@ -677,7 +726,26 @@ export const Board = memo(function Board({
                 title={label}
                 aria-label={label}
                 className={tool === v ? "active" : ""}
-                onClick={() => select(v)}
+                {...(v === "mirror" && {
+                  "aria-expanded": menu,
+                  onContextMenu: (e) => {
+                    e.preventDefault();
+                    openMirror();
+                  },
+                  onPointerDown: (e) => {
+                    held.current = false;
+                    if (e.button === 0)
+                      longPress.current = window.setTimeout(openMirror, 450);
+                  },
+                  onPointerUp: () => clearTimeout(longPress.current),
+                  onPointerCancel: () => clearTimeout(longPress.current),
+                  onPointerLeave: () => clearTimeout(longPress.current),
+                })}
+                onClick={(e) => {
+                  if (v === "mirror" && held.current && e.detail) return;
+                  if (v === "mirror" && tool === "mirror") setMenu(!menu);
+                  else select(v);
+                }}
               >
                 <I />
               </button>

@@ -258,6 +258,11 @@ try {
         { timeout: 2500 },
       );
       await artist.waitForTimeout(400);
+      await artist.getByTitle("Mirror brush (M)").click({ button: "right" });
+      await artist.locator(".mirrorPanel").getByText("Four-way").click();
+      await canvas.click({ position: { x: 155, y: 100 } });
+      await artist.waitForTimeout(350);
+      assert.equal(await first.locator(".mirrorOverlay").count(), 0);
       const before = await pixels(artist);
       assert(before === (await pixels(first)), "new ink sync");
       await artist.keyboard.press("e");

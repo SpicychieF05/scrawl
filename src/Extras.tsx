@@ -44,6 +44,14 @@ const chapters = [
     "Made a mistake? Tap Undo, drag the eraser over part of a line, or hold the eraser still on a line to remove the whole stroke.",
   ],
   [
+    "Mirror",
+    "Draw both sides at once",
+    "Select Mirror (M). Hover to see where the copies will land. The dots match your brush size and color.",
+    "On a phone, drag to draw. To look first, hold still for a moment, then slide your finger. Lift to finish without drawing.",
+    "Right-click or hold the Mirror button. Choose Vertical for left and right, Horizontal for top and bottom, or Four-way for both.",
+    "Drag the arrow handles to move the dashed lines. Recenter them from the Mirror menu. Copies beyond the canvas are clipped. Only you see the guides.",
+  ],
+  [
     "Canvas controls",
     "Zoom and use shortcuts",
     "Point at the detail you want to draw and scroll to zoom. On a phone, pinch around that spot.",

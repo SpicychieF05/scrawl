@@ -35,6 +35,9 @@ export const topics = [
 export type Topic = (typeof topics)[number];
 export type Op = {
   target?: number;
+  // Twice the reflection axis, in canvas coordinates (supports half pixels).
+  mirrorX?: number;
+  mirrorY?: number;
   tool:
     | "remove"
     | "pen"

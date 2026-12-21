@@ -611,6 +611,14 @@ export class Room {
   ink(o: Op) {
     if (
       !o ||
+      (o.mirrorX !== undefined &&
+        (o.tool !== "mirror" || !limit(o.mirrorX, 1598))) ||
+      (o.mirrorY !== undefined &&
+        (o.tool !== "mirror" ||
+          !limit(
+            o.mirrorY,
+            2 * ((this.ops[0]?.height ?? o.height ?? 600) - 1),
+          ))) ||
       (o.tool === "remove" &&
         (!o.start ||
           o.points?.length !== 0 ||
@@ -642,6 +650,8 @@ export class Room {
     )
       return;
     const op = {
+      ...(o.mirrorX !== undefined && { mirrorX: o.mirrorX }),
+      ...(o.mirrorY !== undefined && { mirrorY: o.mirrorY }),
       target: o.tool === "remove" ? o.target : undefined,
       tool: o.tool,
       height: this.ops[0]?.height ?? o.height ?? 600,

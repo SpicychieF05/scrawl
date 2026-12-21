@@ -177,6 +177,30 @@ test("validates custom hex and canvas bounds", () => {
   assert.equal(r.ops[0].color, op.color);
 });
 
+test("mirror axes survive room replay and stay within the original canvas", () => {
+  const { r } = fixture();
+  const op = {
+    tool: "mirror" as const,
+    height: 450,
+    color: 0,
+    size: 1,
+    start: true,
+    t: 0,
+    points: [120, 160],
+    mirrorX: 620,
+    mirrorY: 449,
+  };
+  r.ink(op);
+  r.ink({ ...op, mirrorX: -1 });
+  r.ink({ ...op, mirrorX: 1599 });
+  r.ink({ ...op, mirrorY: 449.5 });
+  r.ink({ ...op, height: 1200, mirrorY: 900 });
+  r.ink({ ...op, tool: "pen" });
+  assert.equal(r.ops.length, 1);
+  assert.equal(r.ops[0].mirrorX, 620);
+  assert.equal(r.ops[0].mirrorY, 449);
+});
+
 test("finished standings survive departures and late arrivals", () => {
   const {
     r,
