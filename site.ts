@@ -114,12 +114,12 @@ export const site = {
     back: "Back to game",
     heading: "Ek chai toh pila de, bhai!",
     intro:
-      "Hi, I’m Chirantan. I made Scrawl for that moment when you draw a perfectly good elephant and your best friend types “potato”.",
+      "Hi, I’m Chirantan. I made Scrawl for that moment when you draw a perfectly good elephant and your best friend guesses “potato”.",
     intent:
-      "I wanted friends to be able to share a link and play without signing up. Scrawl is free to play.",
+      "I wanted friends to be able to just share a link and start playing, with no sign-up needed. Scrawl is completely free to play.",
     promise: "There are no ads, and I don’t sell your data.",
     request:
-      "A little chai money helps me keep the game running and make more things like this. Just playing with your friends makes my day, too.",
+      "A little chai money helps me keep the game running and build more things like this. And if you just play it with your friends, that makes my day too.",
     title: "Support Scrawl",
     pay: "Pay ₹",
     scan: "Scan with your UPI app",
