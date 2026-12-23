@@ -1,3 +1,4 @@
+import { site } from "../site";
 import { cue } from "./audio";
 import { useState } from "react";
 const shades = ["#ff5462", "#ffcc42", "#82eecc", "#b295ff", "#6ddaff"];
@@ -11,7 +12,7 @@ function Bauble({ index }: { index: number }) {
     [pop, B] = useState(false);
   return (
     <button
-      aria-label="Crack ornament"
+      aria-label={site.home.crack}
       className={"bauble" + (pop ? " burst" : "")}
       style={
         {

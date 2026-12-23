@@ -1,3 +1,4 @@
+import { site } from "../site";
 import {
   useState,
   useImperativeHandle,
@@ -137,7 +138,9 @@ export function MirrorGuides({
       <button
         type="button"
         className={"mirrorGrip " + (horizontal ? "across" : "down")}
-        aria-label={horizontal ? "Move horizontal axis" : "Move vertical axis"}
+        aria-label={
+          horizontal ? site.mirror.horizontalHandle : site.mirror.verticalHandle
+        }
         style={horizontal ? { top: pos } : { left: pos }}
         onPointerDown={(e) => {
           if (e.button !== 0 || dragging.current !== null) return;
@@ -221,10 +224,14 @@ export function MirrorGuides({
       {mirrorX !== undefined && handle(false, mirrorX)}
       {mirrorY !== undefined && handle(true, mirrorY)}
       {menu ? (
-        <div className="mirrorPanel" role="group" aria-label="Mirror direction">
+        <div
+          className="mirrorPanel"
+          role="group"
+          aria-label={site.mirror.direction}
+        >
           {modes.map((d) => (
             <button
-              key={d}
+              key={site.mirror[d]}
               aria-pressed={direction === d}
               onClick={() => {
                 choose(d);
@@ -236,8 +243,8 @@ export function MirrorGuides({
             </button>
           ))}
           <button
-            aria-label="Recenter axes"
-            title="Recenter axes"
+            aria-label={site.mirror.recenter}
+            title={site.mirror.recenter}
             onClick={() => {
               setAxes({ x: 0.5, y: 0.5 });
               close();
@@ -250,16 +257,12 @@ export function MirrorGuides({
         hint && (
           <div className="mirrorPanel mirrorHint">
             <span>
-              <strong>Mirror</strong> ·{" "}
-              <span className="mouseTip">
-                Hover to preview. Right-click Mirror for directions.
-              </span>
-              <span className="touchTip">
-                Hold still, then slide to preview. Hold Mirror for directions.
-              </span>{" "}
-              Drag the arrows to move the guides.
+              <strong>{site.mirror.title}</strong> ·{" "}
+              <span className="mouseTip">{site.mirror.hover}</span>
+              <span className="touchTip">{site.mirror.hold}</span>{" "}
+              {site.mirror.move}
             </span>
-            <button onClick={dismiss}>Got it</button>
+            <button onClick={dismiss}>{site.mirror.dismiss}</button>
           </div>
         )
       )}

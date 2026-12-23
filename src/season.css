@@ -593,7 +593,7 @@ dialog.postcard {
 .envelope {
   transition: translate 0.22s ease-out;
 }
-.postcard .row input[aria-label="Name on postcard"] {
+.postcard .row input.postcardName {
   width: min(70%, 260px);
 }
 /* From Uiverse.io by rraushan1205 - https://uiverse.io/rraushan1205/giant-pug-8

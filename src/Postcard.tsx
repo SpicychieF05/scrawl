@@ -1,9 +1,10 @@
+import { site } from "../site";
 import { Sound } from "./Extras";
 import { cue, postcardMusic } from "./audio";
 import { useRef, useState, useEffect } from "react";
 import { Buddy } from "./art";
 import chai from "./kullad.svg";
-const site = "scrawl-cm.pages.dev";
+
 const lights = ["#ffdd72", "#f85b65", "#6fe2c8", "#ffecc4"];
 function ornaments(c: CanvasRenderingContext2D, year: number) {
   c.save();
@@ -319,8 +320,8 @@ function SnowLever({ pull }: { pull: () => void }) {
   return (
     <button
       type="button"
-      title="Throw a snowball"
-      aria-label="Throw a snowball"
+      title={site.postcard.throwSnow}
+      aria-label={site.postcard.throwSnow}
       className="snowLever"
       data-down={down}
       onPointerDown={(e) => {
@@ -361,9 +362,10 @@ export function Postcard({ close }: { close: () => void }) {
     winter = now.getMonth() === 11,
     year = now.getFullYear() + 1;
   const caption =
-    (winter ? "Merry Christmas and a Happy New Year! " : "") +
-    "I’m supporting Scrawl, a drawing game for friends. https://" +
-    site;
+    (winter ? site.postcard.holidayGreeting + " " : "") +
+    site.postcard.caption +
+    " " +
+    site.links.game;
   useEffect(() => {
     dialog.current?.showModal();
     return () => cancelAnimationFrame(anim.current);
@@ -431,17 +433,22 @@ export function Postcard({ close }: { close: () => void }) {
           : size + 'px "Lilita One"';
         c.fillText(s, 126, y, 737);
       }
-      line(winter ? "Merry" : "Thank you", 371, 121);
-      line(winter ? "Christmas" : "for the chai!", 489, 134, "#ffdc77");
+      line(winter ? site.postcard.merry : site.postcard.thanks, 371, 121);
+      line(
+        winter ? site.postcard.christmas : site.postcard.chai,
+        489,
+        134,
+        "#ffdc77",
+      );
       const display = text.trim();
       line(
-        winter ? "and a Happy New Year!" : "You made my day.",
+        winter ? site.postcard.newYear : site.postcard.day,
         568,
         66,
         "#a7f5dd",
       );
       line(
-        (winter ? "Thank you" : "Cheers") +
+        (winter ? site.postcard.thanks : site.postcard.cheers) +
           (display ? ", " + display : "") +
           "!",
         659,
@@ -449,8 +456,8 @@ export function Postcard({ close }: { close: () => void }) {
         "white",
         true,
       );
-      line("You keep the pencils sharp", 718, 41, "white", true);
-      line("and the chai warm.", 769, 41, "white", true);
+      line(site.postcard.lineOne, 718, 41, "white", true);
+      line(site.postcard.lineTwo, 769, 41, "white", true);
       c.restore();
       let x = 121;
       c.font = '94px "Lilita One"';
@@ -472,12 +479,12 @@ export function Postcard({ close }: { close: () => void }) {
       }
       c.fillStyle = "#292040";
       c.font = '900 37px "Nunito Variable"';
-      c.fillText(site, x + 32, 1056);
+      c.fillText(new URL(site.links.game).host, x + 32, 1056);
       c.beginPath();
       c.roundRect(1090, 997, 84, 84, 16);
       c.fill();
       c.drawImage(mark, 1093, 1000, 78, 78);
-      c.fillText("cm.runs-on.dev", 1195, 1054);
+      c.fillText(new URL(site.links.portfolio).host, 1195, 1054);
       const out = canvas.current!,
         ctx = out.getContext("2d")!;
       const drawPaw = (angle: number) => {
@@ -542,12 +549,10 @@ export function Postcard({ close }: { close: () => void }) {
       Ready(true);
       still.toBlob((b) => {
         if (b && !cancelled)
-          F(new File([b], "Scrawl-thanks.png", { type: "image/png" }));
+          F(new File([b], site.name + "-thanks.png", { type: "image/png" }));
       });
     }
-    render().catch(() =>
-      M("Could not load the artwork. Please reopen your card."),
-    );
+    render().catch(() => M(site.postcard.error));
     return () => {
       cancelled = true;
     };
@@ -561,7 +566,7 @@ export function Postcard({ close }: { close: () => void }) {
       } else {
         await navigator.clipboard.writeText(caption);
         cue("copy");
-        M("Caption copied. Save the PNG to attach it.");
+        M(site.postcard.copied);
       }
     } catch (e) {
       if ((e as Error).name !== "AbortError") M(caption);
@@ -571,7 +576,7 @@ export function Postcard({ close }: { close: () => void }) {
     <dialog
       className="postcard"
       ref={dialog}
-      aria-label="Your thank-you postcard"
+      aria-label={site.postcard.title}
       onClose={() => {
         cue("close", 0.32);
         close();
@@ -580,7 +585,7 @@ export function Postcard({ close }: { close: () => void }) {
       <Sound />
       <button
         className="close"
-        aria-label="Close postcard"
+        aria-label={site.postcard.close}
         onClick={() => dialog.current?.close()}
       >
         ×
@@ -602,7 +607,7 @@ export function Postcard({ close }: { close: () => void }) {
             <div className="mailPocket" onAnimationEnd={() => Reveal(true)} />
             <button
               className="skipMail"
-              aria-label="Skip opening"
+              aria-label={site.postcard.skip}
               onClick={() => Reveal(true)}
             />
           </>
@@ -611,14 +616,15 @@ export function Postcard({ close }: { close: () => void }) {
           width="1600"
           height="1200"
           ref={canvas}
-          aria-label="Personalized thank-you card"
+          aria-label={site.postcard.alt}
         />
       </div>
       <div className="row">
         {winter && revealed && <SnowLever pull={() => launch.current()} />}
         <input
-          aria-label="Name on postcard"
-          placeholder="Name on postcard"
+          className="postcardName"
+          aria-label={site.postcard.name}
+          placeholder={site.postcard.name}
           maxLength={32}
 
           value={text}
@@ -637,15 +643,13 @@ export function Postcard({ close }: { close: () => void }) {
             setTimeout(() => URL.revokeObjectURL(a.href), 10000);
           }}
         >
-          Save PNG
+          {site.common.savePNG}
         </button>
         <button className="yellow" disabled={!file} onClick={share}>
-          Share card
+          {site.postcard.share}
         </button>
       </div>
-      <small>
-        {msg || "A personal thank-you. Check your UPI app for payment status."}
-      </small>
+      <small>{msg || site.postcard.status}</small>
     </dialog>
   );
 }

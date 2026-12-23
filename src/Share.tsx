@@ -1,9 +1,10 @@
+import { site } from "../site";
 import { cue } from "./audio";
 import { useState, useRef, useEffect } from "react";
 import { Buddy, colors } from "./art";
 import { Ink } from "./board";
 import type { Player, Art } from "./shared";
-const site = "https://scrawl-cm.pages.dev";
+
 export function Figure({
   look,
   paint = false,
@@ -189,7 +190,7 @@ export async function card(
         tile.height * scale,
       );
       label(best.word + " · " + best.artist, 540, 585, 42);
-    } else label("Last player standing!", 540, 410, 76);
+    } else label(site.share.lastStanding, 540, 410, 76);
     players.slice(0, 3).forEach((p, i) => {
       let x = [540, 192, 888][i],
         y = i ? 696 : 620;
@@ -202,7 +203,7 @@ export async function card(
     c.drawImage(images[0], 98, 280, 884, 648);
   }
   if (["post", "match"].includes(mode))
-    label("scrawl-cm.pages.dev", 540, 1030, 44);
+    label(new URL(site.links.game).host, 540, 1030, 44);
   return canvas.toDataURL();
 }
 export function Share({
@@ -217,11 +218,15 @@ export function Share({
     [msg, M] = useState("");
   const ref = useRef<HTMLDivElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
-  const caption =
-    (players ? players[0].name + " won our Scrawl match! " : "") +
-    "Draw terribly. Guess confidently. Laugh together. 🎨 Play Scrawl with 2–10 friends! Built by @heres_chirantan " +
-    site +
-    " #Scrawl #DrawingGame";
+  const caption = [
+    players ? players[0].name + " " + site.share.winner : "",
+    site.share.caption,
+    "@" + site.links.instagramHandle,
+    site.links.game,
+    site.share.hashtags,
+  ]
+    .filter(Boolean)
+    .join(" ");
   const look = JSON.parse(localStorage.look || "[0,0,0,0]");
   useEffect(() => {
     if (!show) return;
@@ -239,7 +244,7 @@ export function Share({
           ),
         );
       } catch {
-        M("Could not render this card. Please try again.");
+        M(site.share.error);
       }
     })();
   }, [show]);
@@ -258,7 +263,7 @@ export function Share({
             <circle cx="17" cy="7" r="1" fill="white" stroke="none" />
           </svg>
         )}
-        {players ? "Share match" : "Share on Insta"}
+        {players ? site.share.match : site.share.insta}
       </button>
       {show && (
         <dialog
@@ -272,12 +277,12 @@ export function Share({
         >
           <button
             className="close"
-            aria-label="Close"
+            aria-label={site.common.close}
             onClick={() => dialog.current?.close()}
           >
             ×
           </button>
-          <h2>{players ? "Match highlights" : "Share Scrawl"}</h2>
+          <h2>{players ? site.share.highlights : site.support.share}</h2>
           <div style={{ display: "none" }} ref={ref}>
             {players ? (
               players
@@ -289,7 +294,7 @@ export function Share({
           </div>
           {url && (
             <>
-              <img width="260" src={url} alt="Scrawl post" />
+              <img width="260" src={url} alt={site.share.image} />
               <textarea
                 readOnly
                 value={caption}
@@ -298,25 +303,23 @@ export function Share({
               <div className="row">
                 <a
                   onClick={() => cue("complete")}
-                  download="Scrawl.png"
+                  download={site.name + ".png"}
                   href={url}
                 >
-                  Save PNG
+                  {site.common.savePNG}
                 </a>
                 <button
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(caption);
                       cue("copy");
-                      M(
-                        "Caption copied. Attach the PNG and paste the caption.",
-                      );
+                      M(site.share.copied);
                     } catch {
-                      M("Select and copy the caption above.");
+                      M(site.share.selectCaption);
                     }
                   }}
                 >
-                  Copy caption
+                  {site.share.copyCaption}
                 </button>
                 {navigator.share !== undefined && (
                   <button
@@ -324,38 +327,33 @@ export function Share({
                     onClick={async () => {
                       const file = new File(
                         [await (await fetch(url)).blob()],
-                        "Scrawl.png",
+                        site.name + ".png",
                         { type: "image/png" },
                       );
                       try {
                         if (!navigator.canShare?.({ files: [file] }))
-                          return M(
-                            "Save the PNG and copy the caption instead.",
-                          );
+                          return M(site.share.fallback);
                         await navigator.share({ files: [file], text: caption });
                         cue("send");
                       } catch {
-                        M("Sharing cancelled or unavailable.");
+                        M(site.share.cancelled);
                       }
                     }}
                   >
-                    Share
+                    {site.share.share}
                   </button>
                 )}
               </div>
               <a
-                href="https://www.instagram.com/"
+                href={site.links.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Open Instagram ↗
+                {site.share.openInstagram}
               </a>
             </>
           )}
-          <p>
-            {msg ||
-              "Save the image and copy the caption if Instagram drops the text."}
-          </p>
+          <p>{msg || site.share.hint}</p>
         </dialog>
       )}
     </>

@@ -1,3 +1,4 @@
+import { site } from "../site";
 import { cue, hover } from "./audio";
 import { memo, useEffect, useState, useRef, type PointerEvent } from "react";
 import {
@@ -225,15 +226,15 @@ const sizeKeys = "QWRTYU";
 const toolKeys = ["P", "B", "N", "A", "E", "G", "M", "Z", "Del"];
 const colorKey = (i: number) => (i >= 10 ? "⇧" : "") + ((i + 1) % 10);
 const tools = [
-  ["pen", PenTool, "Pen (P)"],
-  ["brush", Paintbrush, "Brush (B)"],
-  ["pencil", Pencil, "Pencil (N)"],
-  ["paintball", Droplets, "Paintball (A)"],
-  ["eraser", Eraser, "Eraser (E)"],
-  ["fill", PaintBucket, "Fill (G)"],
-  ["mirror", FlipHorizontal, "Mirror brush (M)"],
-  ["undo", Undo2, "Undo (Ctrl + Z)"],
-  ["clear", Trash2, "Clear"],
+  ["pen", PenTool, site.canvas.pen],
+  ["brush", Paintbrush, site.canvas.brush],
+  ["pencil", Pencil, site.canvas.pencil],
+  ["paintball", Droplets, site.canvas.paintball],
+  ["eraser", Eraser, site.canvas.eraser],
+  ["fill", PaintBucket, site.canvas.fill],
+  ["mirror", FlipHorizontal, site.canvas.mirror],
+  ["undo", Undo2, site.canvas.undo],
+  ["clear", Trash2, site.canvas.clear],
 ] as const;
 export const Board = memo(function Board({
   ink,
@@ -384,7 +385,7 @@ export const Board = memo(function Board({
         return;
       }
       if (k === "s" && solo && !e.repeat) {
-        ink.save("Scrawl");
+        ink.save(site.name);
         return;
       }
       if (k === "x" && zoom > 1) {
@@ -630,7 +631,7 @@ export const Board = memo(function Board({
           ref={ref}
           width="800"
           height="600"
-          aria-label="Drawing canvas"
+          aria-label={site.canvas.drawing}
           data-tool={send ? tool : undefined}
           onPointerDown={start}
           onPointerMove={move}
@@ -659,13 +660,14 @@ export const Board = memo(function Board({
           <button
             className="zoomReset"
             data-key="X"
-            title="Reset zoom"
+            title={site.canvas.resetZoom}
             onClick={() => {
               moveView(1, 0, 0);
               cue("back");
             }}
           >
-            {Math.round(zoom * 100)}% · Reset
+            {Math.round(zoom * 100)}
+            {site.canvas.reset}
           </button>
         )}
       </div>
@@ -753,8 +755,8 @@ export const Board = memo(function Board({
             {solo && (
               <button
                 data-key="S"
-                title="Save PNG"
-                onClick={() => ink.save("Scrawl")}
+                title={site.common.savePNG}
+                onClick={() => ink.save(site.name)}
               >
                 <Download />
               </button>
@@ -778,9 +780,7 @@ export const Board = memo(function Board({
               ))}
             </div>
           </div>
-          {tool === "eraser" && (
-            <small>Drag to erase · Hold a line to remove it</small>
-          )}
+          {tool === "eraser" && <small>{site.canvas.eraserHint}</small>}
           <div className="palette">
             {palette.map((v, i) => (
               <button
@@ -788,7 +788,7 @@ export const Board = memo(function Board({
                 data-key={colorKey(i)}
                 title={v + " (" + colorKey(i) + ")"}
                 onPointerEnter={(e) => hover("color", e.pointerType)}
-                aria-label={"Ink " + v}
+                aria-label={site.canvas.ink + " " + v}
                 style={{ background: v }}
                 className={color === i ? "selected" : ""}
                 onClick={() => {
@@ -800,7 +800,7 @@ export const Board = memo(function Board({
             ))}
             <label
               data-key="C"
-              title="Custom color"
+              title={site.canvas.customColor}
               onPointerEnter={(e) => hover("color", e.pointerType)}
               className={
                 "picker" + (typeof color === "string" ? " selected" : "")
@@ -813,7 +813,7 @@ export const Board = memo(function Board({
               <input
                 type="color"
                 ref={picker}
-                aria-label="Custom color"
+                aria-label={site.canvas.customColor}
                 value={custom}
                 onClick={() => {
                   cue("select");
@@ -853,9 +853,14 @@ export function highlights(gallery: Art[], winner: string) {
   c.fillRect(0, 0, sheet.width, sheet.height);
   c.fillStyle = "#292040";
   c.font = '72px "Lilita One"';
-  c.fillText("Scrawl", 42, 86);
+  c.fillText(site.name, 42, 86);
   c.font = '900 30px "Nunito Variable"';
-  c.fillText("Room favorites  •  Winner  " + winner, 46, 135, sheet.width - 92);
+  c.fillText(
+    site.canvas.highlightTitle + " " + winner,
+    46,
+    135,
+    sheet.width - 92,
+  );
   best.forEach((art, i) => {
     const x = 48 + (i % columns) * 480,
       y = 170 + Math.floor(i / columns) * 446;
@@ -884,7 +889,7 @@ export function highlights(gallery: Art[], winner: string) {
     );
   });
   const a = document.createElement("a");
-  a.download = "Scrawl-favorites.png";
+  a.download = site.name + "-favorites.png";
   a.href = sheet.toDataURL();
   a.click();
   cue("complete");
@@ -929,7 +934,7 @@ export function Replay({ ops, name }: { ops: Op[]; name: string }) {
           }}
         >
           <RotateCcw />
-          Replay
+          {site.canvas.replay}
         </button>
         <button
           onClick={() => {
@@ -943,7 +948,7 @@ export function Replay({ ops, name }: { ops: Op[]; name: string }) {
           }}
         >
           <Download />
-          Save
+          {site.canvas.save}
         </button>
       </div>
     </div>

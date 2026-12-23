@@ -1,3 +1,4 @@
+import { site } from "../site";
 import { cue } from "./audio";
 import { expandSupport } from "./genie";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
@@ -21,10 +22,8 @@ import { Share } from "./Share";
 import { Logo } from "./art";
 
 import { Postcard } from "./Postcard";
-const payee = "Chirantan Mallick",
-  upi = "mallickchirantan@oksbi";
-const amounts = [12, 25, 50, 100, 250, 500];
-const treats = ["Sutta", "Chai", "Coffee", "Pizza", "Feast", "Celebration"];
+const { payee, upi, aid, presets, seconds: duration } = site.payment;
+const amounts = presets.map((p) => p.amount);
 function payment(amount: number, name: string, message: string) {
   const note = [name.trim(), message.trim()].filter(Boolean).join(" - ");
   return (
@@ -34,7 +33,8 @@ function payment(amount: number, name: string, message: string) {
     encodeURIComponent(payee) +
     "&am=" +
     amount.toFixed(2) +
-    "&cu=INR&aid=uGICAgMD44dvGFQ" +
+    "&cu=INR&aid=" +
+    encodeURIComponent(aid) +
     (note ? "&tn=" + encodeURIComponent(note) : "")
   );
 }
@@ -42,7 +42,7 @@ function Signature() {
   return (
     <a
       className="signature"
-      href="https://cm.runs-on.dev/"
+      href={site.links.portfolio}
       target="_blank"
       rel="noopener noreferrer"
     >
@@ -50,7 +50,7 @@ function Signature() {
         <path d="M343 343 C202 343 98 446 98 585 C98 725 202 827 343 827 L827 827 L744 744 L343 744 C248 744 181 679 181 585 C181 491 248 426 343 426 Z" />
         <path d="M387 540 L387 302 C387 198 446 116 535 80 L619 242 L703 80 C792 116 851 198 851 302 L851 804 L768 721 L768 302 C768 263 738 242 706 254 C694 259 684 268 678 281 L643 349 L595 349 L560 281 C554 268 544 259 532 254 C500 242 470 263 470 302 L470 540 Z" />
       </svg>
-      {payee}
+      {site.developer}
       <ArrowUpRight size={17} />
     </a>
   );
@@ -65,11 +65,11 @@ export function Support() {
   const [dark, D] = useState(localStorage.dark === "yes");
   const [interacted, interact] = useState(false),
     [poster, showPoster] = useState(false);
-  const [value, V] = useState("50"),
+  const [value, V] = useState(String(site.payment.defaultAmount)),
     [name, N] = useState(""),
     [message, M] = useState("");
   const [ticket, T] = useState<Ticket | null>(null),
-    [seconds, S] = useState(60);
+    [seconds, S] = useState<number>(duration);
   const [status, B] = useState<"form" | "expired" | "thanks">("form");
   const [alert, A] = useState("");
   const card = useRef<HTMLElement>(null);
@@ -99,11 +99,11 @@ export function Support() {
     if (!valid || !noteOK) return;
     const amount = Number(value);
     cue("check");
-    S(60);
+    S(duration);
     T({
       url: payment(amount, name, message),
       amount: amount.toFixed(2),
-      end: Date.now() + 60000,
+      end: Date.now() + duration * 1000,
     });
     B("form");
     top();
@@ -137,19 +137,19 @@ export function Support() {
     try {
       await navigator.clipboard.writeText(text);
       cue("copy");
-      A("Copied!");
+      A(site.support.copied);
     } catch {
       cue("error");
-      window.prompt("Copy this", text);
+      window.prompt(site.support.copyPrompt, text);
     }
   }
   async function share() {
-    const url = location.origin + "/";
+    const url = site.links.game + "/";
     if (navigator.share)
       try {
         await navigator.share({
-          title: "Scrawl",
-          text: "Draw something ridiculous with me!",
+          title: site.name,
+          text: site.support.invitation,
           url,
         });
         cue("send");
@@ -163,15 +163,15 @@ export function Support() {
     <div className={"app support" + (dark ? " dark" : "")}>
       <div className="back" />
       <header>
-        <a className="backGame" href="/">
+        <a className="backGame" href={site.routes.home}>
           <ArrowLeft size={19} />
-          Back to game
+          {site.support.back}
         </a>
         <Logo />
         <div className="row">
           <Sound />
           <button
-            aria-label="Toggle theme"
+            aria-label={site.common.toggleTheme}
             onClick={() => {
               cue(dark ? "toggle-off" : "toggle-on");
               localStorage.dark = dark ? "no" : "yes";
@@ -189,29 +189,18 @@ export function Support() {
             level={level}
             thanks={status === "thanks"}
           />
-          <h1>Ek chai toh pila de, bhai!</h1>
+          <h1>{site.support.heading}</h1>
+          <p>{site.support.intro}</p>
           <p>
-            Hi, I’m Chirantan. I made Scrawl for that moment when you draw a
-            perfectly good elephant and your best friend types “potato”.
+            {site.support.intent} <strong>{site.support.promise}</strong>
           </p>
-          <p>
-            I wanted friends to be able to share a link and play without signing
-            up. Scrawl is free to play.{" "}
-            <strong>There are no ads, and I don’t sell your data.</strong>
-          </p>
-          <p>
-            A little chai money helps me keep the game running and make more
-            things like this. Just playing with your friends makes my day, too.
-          </p>
-          <p className="credit">
-            Scrawl is an independent drawing and guessing game inspired by
-            skribbl.io. It is not affiliated with or endorsed by skribbl.io.
-          </p>
+          <p>{site.support.request}</p>
+          <p className="credit">{site.common.credit}</p>
           <Signature />
           <div className="otherWays">
             <button onClick={share}>
               <Share2 />
-              Share Scrawl
+              {site.support.share}
             </button>
             <Share />
           </div>
@@ -219,18 +208,21 @@ export function Support() {
         <section
           ref={card}
           className="paper chaiCard"
-          aria-label="Support Scrawl"
+          aria-label={site.support.title}
         >
           {ticket ? (
             <div className="scan">
-              <h2>Pay ₹{ticket.amount}</h2>
-              <p>Scan with your UPI app</p>
+              <h2>
+                {site.support.pay}
+                {ticket.amount}
+              </h2>
+              <p>{site.support.scan}</p>
               <QRCodeSVG
                 value={ticket.url}
                 size={236}
                 level="M"
                 marginSize={4}
-                title="Scan to support Scrawl"
+                title={site.support.qrTitle}
               />
               <b>{payee}</b>
               <button className="plain copyId" onClick={() => copy(upi)}>
@@ -239,7 +231,7 @@ export function Support() {
               </button>
               <div className="countdown" role="timer">
                 <Clock3 size={16} />
-                QR and link close in {seconds}s
+                {site.support.expires} {seconds}s
               </div>
               <a
                 className="payApp yellow"
@@ -253,7 +245,7 @@ export function Support() {
                 }}
               >
                 <Smartphone size={20} />
-                Pay with UPI app
+                {site.support.openApp}
               </a>
               <div className="row">
                 <button
@@ -263,7 +255,7 @@ export function Support() {
                     close("form");
                   }}
                 >
-                  Edit amount
+                  {site.support.edit}
                 </button>
                 <button
                   onClick={() =>
@@ -271,28 +263,19 @@ export function Support() {
                   }
                 >
                   <Check />
-                  I’ve sent it
+                  {site.support.sent}
                 </button>
               </div>
-              <small>
-                Check the recipient and amount in your app. Scrawl can’t verify
-                transfers.
-              </small>
+              <small>{site.support.verify}</small>
             </div>
           ) : status === "thanks" ? (
             <div className="gratitude">
               <Heart size={58} fill="#ff829e" />
-              <h2>Shukriya, bhai!</h2>
-              <p>
-                Thanks for backing Scrawl. The next cup of chai is dedicated to
-                you.
-              </p>
-              <small>
-                This is a personal thank-you. Check your UPI app for payment
-                status.
-              </small>
-              <a className="payApp yellow" href="/">
-                Back to Scrawl
+              <h2>{site.support.thankYou}</h2>
+              <p>{site.support.thanksMessage}</p>
+              <small>{site.support.status}</small>
+              <a className="payApp yellow" href={site.routes.home}>
+                {site.support.returnGame}
               </a>
             </div>
           ) : (
@@ -302,22 +285,21 @@ export function Support() {
                 generate();
               }}
             >
-              <h2>Support Scrawl</h2>
+              <h2>{site.support.title}</h2>
               {status === "expired" && (
                 <p className="timeOut" role="status">
-                  The QR and link closed. Check your UPI app before trying
-                  again.{" "}
+                  {site.support.expired}{" "}
                   <button
                     type="button"
                     className="plain"
                     onClick={() => close("thanks")}
                   >
-                    I’ve already sent it
+                    {site.support.alreadySent}
                   </button>
                 </p>
               )}
               <fieldset>
-                <legend>Choose an amount</legend>
+                <legend>{site.support.choose}</legend>
                 <div className="treats">
                   {amounts.map((a, i) => (
                     <button
@@ -331,19 +313,19 @@ export function Support() {
                       }}
                     >
                       <b>₹{a}</b>
-                      <span>{treats[i]}</span>
+                      <span>{presets[i].label}</span>
                     </button>
                   ))}
                 </div>
               </fieldset>
               <label>
-                Amount <small>₹1 – ₹5,000</small>
+                {site.support.amount} <small>{site.support.range}</small>
                 <span className="rupee">
                   <i>₹</i>
                   <input
-                    aria-label="Amount"
+                    aria-label={site.support.amount}
                     inputMode="decimal"
-                    placeholder="Custom amount"
+                    placeholder={site.support.customAmount}
                     value={value}
                     onChange={(e) => {
                       interact(true);
@@ -354,42 +336,41 @@ export function Support() {
                 </span>
               </label>
               {!valid && value && (
-                <small className="bad">
-                  Enter ₹1 to ₹5,000 with up to two decimal places.
-                </small>
+                <small className="bad">{site.support.invalidAmount}</small>
               )}
               <label>
-                Your name <small>Optional</small>
+                {site.support.name} <small>{site.support.optional}</small>
                 <input
                   value={name}
-                  placeholder="Name or nickname"
+                  placeholder={site.support.namePlaceholder}
                   maxLength={20}
                   onChange={(e) => N(e.target.value)}
                 />
               </label>
               <label>
-                Message{" "}
+                {site.support.message}{" "}
                 <small>
-                  Optional · {message.trim().length}/{limit}
+                  {site.support.optionalNote} {message.trim().length}/{limit}
                 </small>
                 <input
                   maxLength={50}
-                  placeholder="A little note for Chirantan"
+                  placeholder={site.support.messagePlaceholder}
                   value={message}
                   onChange={(e) => M(e.target.value)}
                 />
               </label>
               <small className={noteOK ? "" : "bad"}>
-                {noteOK
-                  ? "Your name and message go in the UPI note. Some apps may shorten or omit it."
-                  : "Shorten your message to fit the UPI note."}
+                {noteOK ? site.support.note : site.support.tooLong}
               </small>
               <button className="yellow big" disabled={!valid || !noteOK}>
                 <QrCode />
-                {valid ? "Generate ₹" + Number(value) + " QR" : "Generate QR"}
+                {valid
+                  ? site.support.generateAmount + Number(value) + " QR"
+                  : site.support.generate}
               </button>
               <small className="foot">
-                Direct UPI to Chirantan Mallick · QR visible for 60s
+                {site.support.direct} {payee} · {site.support.visible}{" "}
+                {duration}s
               </small>
             </form>
           )}

@@ -1,3 +1,4 @@
+import { site } from "./site.ts";
 import express from "express";
 import { createServer } from "node:http";
 import { attachGame } from "./multiplayer.ts";
@@ -11,7 +12,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.static("dist"));
-app.get(["/privacy","/support", "/room/:code"], (_, res) =>
+app.get([site.routes.privacy,site.routes.support,site.routes.room+":code"], (_, res) =>
   res.sendFile("index.html", { root: "dist" }),
 );
 const http = createServer(app);

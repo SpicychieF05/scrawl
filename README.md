@@ -128,6 +128,14 @@ Choose Christmas red and the Santa hat on any character to unlock the snowy home
 
 Live drawing updates the tab pencil at about 9 frames per second. Erasing, replay and reduced motion skip the animation. Background tabs may update less frequently.
 
+## Editing the website
+
+Open [site.ts](site.ts) at the project root. Change the values inside quotes and keep the property names. For example, edit `home.create` to rename Create room, `support.button` for the chai shortcut and `firstGame.message` for the invitation after a match. The guide and settings labels are at the bottom. Update guide instructions when renaming a control.
+
+Use `links.game` for the public address used on share cards and social previews. Room invitations use the current server. Keep the six payment presets in ascending order, check the UPI recipient before publishing, and never put secrets in this public file.
+
+Run `npm run dev` to preview edits. Rebuild and redeploy to publish them.
+
 ## Editing answers
 
 - Human turns use `data/human/site-data.ts`. Edit the three difficulty arrays or the named packs. Keep each phrase in one quoted string.

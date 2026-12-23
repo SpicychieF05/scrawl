@@ -1,3 +1,4 @@
+import { site } from "../site";
 import { useRef, useEffect, useState } from "react";
 import chai from "./kullad.svg";
 import { Buddy } from "./art";
@@ -18,7 +19,7 @@ export function ChaiArt({
     const id = setTimeout(() => S(false), 820);
     return () => clearTimeout(id);
   }, [amount]);
-  const party = amount >= 500 && !thanks;
+  const party = amount >= site.payment.presets[5].amount && !thanks;
   useEffect(() => {
     if (party) {
       const id = setTimeout(
@@ -28,7 +29,10 @@ export function ChaiArt({
       return () => clearTimeout(id);
     }
   }, [party]);
-  const item = [25, 50, 100, 250].includes(amount) ? amount : 0;
+  const item = Math.max(
+    0,
+    site.payment.presets.slice(0, 5).findIndex((p) => p.amount === amount),
+  );
   const n = thanks ? 5 : level;
   return (
     <div
@@ -90,8 +94,8 @@ export function ChaiArt({
       <div className="teaBuddy" key={amount + "-" + n}>
         <Buddy look={[2, sad ? 4 : [0, 0, 0, 1, 0, 2][n], 1, 1]} />
       </div>
-      {item === 25 && <img className="clay" src={chai} alt="" />}
-      {(item === 100 || item === 250) && (
+      {item === 1 && <img className="clay" src={chai} alt="" />}
+      {(item === 3 || item === 4) && (
         <svg
           className="snack"
           viewBox="0 0 100 100"
@@ -99,7 +103,7 @@ export function ChaiArt({
           strokeWidth="5"
           strokeLinejoin="round"
         >
-          {item === 100 ? (
+          {item === 3 ? (
             <>
               <path d="M8 20Q50 -3 92 20L48 95Z" fill="#ffda57" />
               <path d="M8 20Q50 -3 92 20L84 32Q50 13 15 32Z" fill="#d37842" />
@@ -138,7 +142,7 @@ export function ChaiArt({
           )}
         </svg>
       )}
-      {item === 50 && (
+      {item === 2 && (
         <svg
           className="cup"
           viewBox="0 0 110 100"

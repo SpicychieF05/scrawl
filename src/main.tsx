@@ -1,3 +1,4 @@
+import { site } from "../site";
 import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
@@ -78,8 +79,23 @@ function listen<T extends unknown[]>(event: string, fn: (...args: T) => void) {
 const ink = new Ink();
 let current: View | null = null;
 let offset = 0;
+const notices = new Map([
+  ["Vote recorded", site.room.recorded],
+  ["Vote withdrawn", site.room.withdrawn],
+  ["This room is full.", site.home.full],
+  ["This game is locked.", site.home.locked],
+  ["Room not found. Check the invite code.", site.home.missing],
+]);
+const difficultyLabels = [site.home.normal, site.home.mid, site.home.high];
+const botLabel = (level: string) =>
+  difficultyLabels[["Normal", "Mid", "High"].indexOf(level)] ?? level;
 const invite =
-  location.pathname.match(/^\/room\/([A-Z0-9]{6})/i)?.[1]?.toUpperCase() || "";
+  (location.pathname.startsWith(site.routes.room)
+    ? location.pathname
+        .slice(site.routes.room.length)
+        .match(/^[A-Z0-9]{6}/i)?.[0]
+        ?.toUpperCase()
+    : "") || "";
 const random = (n: number) => Math.floor(Math.random() * n);
 const profile = () => [random(9), random(5), random(6), random(3)];
 const token =
@@ -128,7 +144,7 @@ function Modal({
   }, []);
   return (
     <dialog ref={ref} onCancel={close}>
-      <button className="close" onClick={close} aria-label="Close">
+      <button className="close" onClick={close} aria-label={site.common.close}>
         <X />
       </button>
       {children}
@@ -200,10 +216,8 @@ function App() {
     toast.current = window.setTimeout(() => N(""), 3300);
   }
   function enter(id: string) {
-    if (name.trim().length < 2)
-      return notice("Choose a nickname with at least 2 characters");
-    if (join && id.length !== 6)
-      return notice("Enter the 6-character room code");
+    if (name.trim().length < 2) return notice(site.home.nicknameError);
+    if (join && id.length !== 6) return notice(site.home.codeError);
     localStorage.nickname = name.trim();
     localStorage.look = JSON.stringify(look);
     B(true);
@@ -221,7 +235,7 @@ function App() {
       const nickname = name.trim() || "Player";
       if (nickname.replace(/[^\p{L}\p{N} _!.-]/gu, "").trim().length < 2) {
         M("");
-        notice("Choose a nickname with at least two characters");
+        notice(site.home.botNicknameError);
         return;
       }
       if (name.trim()) localStorage.nickname = nickname;
@@ -237,7 +251,7 @@ function App() {
       M("");
     } catch (err) {
       M("");
-      notice(err instanceof Error ? err.message : "Could not start bot match");
+      notice(err instanceof Error ? err.message : site.home.botError);
     } finally {
       B(false);
     }
@@ -260,7 +274,7 @@ function App() {
     C("");
     G([]);
     ink.reset();
-    history.replaceState({}, "", "/");
+    history.replaceState({}, "", site.routes.home);
     if (msg) notice(msg);
   }
   useEffect(() => {
@@ -280,7 +294,7 @@ function App() {
         socket.disconnect();
         B(false);
         cue("error");
-        notice("Cannot reach the game server");
+        notice(site.home.connectionError);
       } else O(true);
     });
     listen("disconnect", () => {
@@ -293,23 +307,24 @@ function App() {
     listen("removed", (msg: string) => {
       lost = false;
       cue(msg ? "delete" : "back");
-      home(msg);
+      home(msg === "Removed by room vote." ? site.home.removed : msg);
     });
     listen("notice", (msg: string) => {
+      // Match the original server messages even when the public wording changes.
       if (msg === "Vote recorded") ballot = "check";
       if (msg === "Vote withdrawn") ballot = "uncheck";
       if (msg.startsWith("Voting ")) cue("blocked", 0.28);
-      if (msg === "Removed by room vote.") return home(msg);
+      if (msg === "Removed by room vote.") return home(site.home.removed);
+      const message = notices.get(msg) ?? msg;
       if (
         current &&
-        ["This room is full.", "This game is locked."].includes(msg)
+        (msg === "This room is full." ||
+          msg === "This game is locked." ||
+          msg.includes("Room not found"))
       )
-        home(msg);
-      else if (current && msg.includes("Room not found")) home(msg);
-      else {
-        B(false);
-        notice(msg);
-      }
+        return home(message);
+      B(false);
+      notice(message);
     });
     listen("view", (view: View) => {
       if (ballot && !view.trial) cue(ballot, 0.3);
@@ -321,7 +336,7 @@ function App() {
       } else announce(current, view);
       if (view.phase === "lobby") G([]);
       if (!current && view.code)
-        history.replaceState({}, "", "/room/" + view.code);
+        history.replaceState({}, "", site.routes.room + view.code);
       if (view.phase === "lobby" || view.phase === "starting")
         participated.current = false;
       if (view.phase === "draw" || view.phase === "pick")
@@ -380,16 +395,16 @@ function App() {
         : 0;
       const text = !v
         ? solo
-          ? "Solo studio"
-          : "Draw & Guess"
+          ? site.home.solo
+          : site.room.title
         : v.phase === "lobby"
-          ? "Waiting for players…"
+          ? site.room.waiting
           : v.phase === "end"
-            ? "Game over"
+            ? site.room.end
             : v.phase === "summary"
-              ? "Round results"
+              ? site.room.results
               : v.trial
-                ? "Vote in progress"
+                ? site.room.voting
                 : v.hits[v.me]
                   ? "🎉 You got it!"
                   : seconds <= 10 && seconds > 0
@@ -399,11 +414,12 @@ function App() {
                       : v.phase === "draw"
                         ? "✏️ " +
                           v.players.find((p) => p.id === v.drawer)?.name +
-                          " is drawing"
+                          " " +
+                          site.room.drawing
                         : v.phase === "pick"
-                          ? "Choosing a word…"
-                          : "Starting…";
-      const next = text + " · Scrawl";
+                          ? site.room.choosing
+                          : site.room.starting;
+      const next = text + " \u00b7 " + site.name;
       if (document.title !== next) document.title = next;
     }
     title();
@@ -414,14 +430,17 @@ function App() {
   const room = v?.code;
   async function copy(codeOnly = false) {
     if (!room) return;
-    const url = codeOnly ? room : location.origin + "/room/" + room;
+    const url = codeOnly ? room : location.origin + site.routes.room + room;
     try {
       await navigator.clipboard.writeText(url);
       cue("copy");
-      notice(codeOnly ? "Room code copied!" : "Invite link copied!");
+      notice(codeOnly ? site.room.codeCopied : site.room.linkCopied);
     } catch {
       cue("error");
-      prompt(codeOnly ? "Copy this room code" : "Copy this invite link", url);
+      prompt(
+        codeOnly ? site.room.copyCodePrompt : site.room.copyLinkPrompt,
+        url,
+      );
     }
   }
   return (
@@ -438,40 +457,45 @@ function App() {
         <div className="row">
           <button
             className="openSettings"
-            aria-label="Settings"
-            title="Settings"
+            aria-label={site.common.settings}
+            title={site.common.settings}
             onClick={() => M("settings")}
           >
             <Gear />
           </button>{" "}
           {v || solo ? (
             <button
-              aria-label="Leave"
+              aria-label={site.common.leave}
               className="leaveGame"
               onClick={() => M("leave")}
             >
               <LogOut />
-              <span>Leave</span>
+              <span>{site.common.leave}</span>
             </button>
           ) : (
             <button onClick={() => M("help")}>
               <CircleHelp />
-              How to play
+              {site.common.help}
             </button>
           )}
           {v?.code && (
-            <div className="roomShare" role="group" aria-label="Room sharing">
+            <div
+              className="roomShare"
+              role="group"
+              aria-label={site.room.sharing}
+            >
               <strong>{room}</strong>
               <button
-                title="Copy invite link"
-                aria-label="Copy invite link"
+                className="copyRoomLink"
+                title={site.room.copyLink}
+                aria-label={site.room.copyLink}
                 onClick={() => copy()}
               >
                 <Link2 />
               </button>
               <button
-                title="Copy room code"
-                aria-label="Copy room code"
+                title={site.room.copyCode}
+                aria-label={site.room.copyCode}
                 onClick={() => copy(true)}
               >
                 <Copy />
@@ -483,8 +507,8 @@ function App() {
         <div className="row">
           <Sound />
           <button
-            aria-label="Toggle theme"
-            title="Theme"
+            aria-label={site.common.toggleTheme}
+            title={site.common.theme}
             onClick={() => {
               cue(dark ? "toggle-off" : "toggle-on");
               localStorage.dark = dark ? "no" : "yes";
@@ -495,32 +519,28 @@ function App() {
           </button>
         </div>
       </header>
-      {offline && (
-        <strong className="toast">
-          Reconnecting… Your seat is held for 30s
-        </strong>
-      )}
+      {offline && <strong className="toast">{site.room.reconnecting}</strong>}
       {!v && !solo && (
         <main className="home">
           <Logo />
-          <p className="tag">Draw it. Guess it. Laugh together.</p>
+          <p className="tag">{site.home.tagline}</p>
           <section className="paper entry">
             <div className="character">
               <button
                 className="plain avatar"
                 onClick={() => M("edit")}
-                aria-label="Customize avatar"
+                aria-label={site.home.customizeAvatar}
               >
                 <Buddy look={look} />
               </button>
               <div className="row">
                 <button onClick={() => M("edit")}>
                   <SlidersHorizontal />
-                  Customize
+                  {site.home.customize}
                 </button>
                 <button
-                  title="Randomize avatar"
-                  aria-label="Randomize avatar"
+                  title={site.home.randomize}
+                  aria-label={site.home.randomize}
                   onClick={() => {
                     cue("select");
                     L(profile());
@@ -537,29 +557,33 @@ function App() {
               }}
             >
               <label>
-                Nickname
+                {site.home.nickname}
                 <input
                   value={name}
                   onChange={(e) => A(e.target.value)}
-                  placeholder="Enter your name"
+                  placeholder={site.home.namePlaceholder}
                   maxLength={16}
                   autoComplete="off"
                 />
               </label>
               {join && (
                 <label>
-                  Room code
+                  {site.home.roomCode}
                   <input
                     maxLength={6}
                     value={code}
                     onChange={(e) => C(e.target.value.trim().toUpperCase())}
-                    placeholder="6-character code"
+                    placeholder={site.home.codePlaceholder}
                   />
                 </label>
               )}
               <button disabled={busy} className="yellow big">
                 {join ? <Users /> : <Plus />}
-                {busy ? "Connecting…" : join ? "Join room" : "Create room"}
+                {busy
+                  ? site.home.connecting
+                  : join
+                    ? site.home.join
+                    : site.home.create}
                 <ArrowRight className="arrow" />
               </button>
               <button
@@ -572,7 +596,7 @@ function App() {
                 }}
               >
                 {join ? <ChevronLeft /> : <Users />}
-                {join ? "Back" : "Join room"}
+                {join ? site.common.back : site.home.join}
               </button>
               {!join && (
                 <button
@@ -582,7 +606,7 @@ function App() {
                   onClick={() => M("bots")}
                 >
                   <Users />
-                  Home Alone? <small>Play with bots</small>
+                  {site.home.alone} <small>{site.home.bots}</small>
                 </button>
               )}
             </form>
@@ -595,7 +619,7 @@ function App() {
             }}
           >
             <Paintbrush />
-            Solo studio
+            {site.home.solo}
             <ChevronRight />
           </button>
         </main>
@@ -605,15 +629,15 @@ function App() {
       {((!v && !solo && !join) || v?.phase === "end" || showThanks) && (
         <a
           ref={dock}
-          aria-label="Ek chai ho jaye?"
+          aria-label={site.support.button}
           className={"chaiLink" + (v ? " resultsDock" : "")}
-          href="/support"
+          href={site.routes.support}
           onClick={fromChaiButton}
           target={v ? "_blank" : undefined}
           rel="noopener noreferrer"
         >
           <img src={chai} alt="" />
-          <span>Ek chai ho jaye?</span>
+          <span>{site.support.button}</span>
         </a>
       )}
       {showThanks && (
@@ -621,8 +645,8 @@ function App() {
       )}
       {solo && (
         <main className="solo paper">
-          <h2>Solo studio</h2>
-          <small className="keyTip">Hold F2 for shortcuts</small>
+          <h2>{site.home.solo}</h2>
+          <small className="keyTip">{site.canvas.shortcuts}</small>
           <Board ink={practice} send={() => {}} solo />
         </main>
       )}
@@ -641,12 +665,8 @@ function App() {
             M("");
           }}
         >
-          <h2>{solo ? "Leave studio?" : "Leave this room?"}</h2>
-          <p>
-            {solo
-              ? "Your sketch stays here until you refresh."
-              : "Leaving gives up your seat and score."}
-          </p>
+          <h2>{solo ? site.home.leaveStudio : site.home.leaveRoom}</h2>
+          <p>{solo ? site.home.studioWarning : site.home.roomWarning}</p>
           <button
             className="yellow"
             onClick={() => {
@@ -655,7 +675,7 @@ function App() {
               else home();
             }}
           >
-            Leave
+            {site.common.leave}
           </button>
         </Modal>
       )}
@@ -666,11 +686,8 @@ function App() {
           }}
         >
           <div className="botSetup">
-            <h2>Home Alone?</h2>
-            <p>
-              You’re the host. Play a private match on this device with
-              simulated guesses and hand-drawn clues.
-            </p>
+            <h2>{site.home.alone}</h2>
+            <p>{site.home.botDescription}</p>
             <div className="row">
               {[1, 2, 3].map((n) => (
                 <button
@@ -681,7 +698,7 @@ function App() {
                     countSet(n);
                   }}
                 >
-                  {n} {n === 1 ? "bot" : "bots"}
+                  {n} {n === 1 ? site.home.botSingle : site.home.botPlural}
                 </button>
               ))}
             </div>
@@ -696,10 +713,12 @@ function App() {
                     ][i]
                   }
                 />
-                {["Nib", "Doodle", "Smudge"][i]}
+                {site.home.botNames[i]}
                 <Choice
-                  label={"Bot " + (i + 1) + " knowledge"}
-                  items={["Normal", "Mid", "High"]}
+                  label={
+                    site.home.bot + " " + (i + 1) + " " + site.home.knowledge
+                  }
+                  items={difficultyLabels}
                   index={level}
                   change={(n) =>
                     levelsSet(levels.map((v, j) => (i === j ? n : v)))
@@ -708,18 +727,18 @@ function App() {
               </label>
             ))}
             <label>
-              Word choices
+              {site.room.choices}
               <Choice
-                label="Word choices"
+                label={site.room.choices}
                 items={["2", "3", "4", "5", "6"]}
                 index={wordCount - 2}
                 change={(i) => setWordCount(i + 2)}
               />
             </label>{" "}
             <label>
-              Rounds
+              {site.room.rounds}
               <Choice
-                label="Rounds"
+                label={site.room.rounds}
                 items={["1", "2", "3"]}
                 index={rounds - 1}
                 change={(i) => roundsSet(i + 1)}
@@ -730,7 +749,7 @@ function App() {
               className="yellow big"
               onClick={startPractice}
             >
-              {busy ? "Loading…" : "Start bot match"}
+              {busy ? site.home.loading : site.home.startBots}
             </button>
           </div>
         </Modal>
@@ -752,14 +771,14 @@ function App() {
       )}
       {modal === "edit" && (
         <Modal close={() => M("")}>
-          <h2>Your character</h2>
+          <h2>{site.home.character}</h2>
           <div
             className={"hatPreview" + (look[2] === 5 ? " festiveChoice" : "")}
           >
             <Buddy look={look} />
           </div>
           <div className="row kinds">
-            {["Blob", "Kitty", "Bear"].map((n, i) => (
+            {[site.home.blob, site.home.kitty, site.home.bear].map((n, i) => (
               <button
                 key={n}
                 className={look[3] === i ? "active" : ""}
@@ -775,7 +794,11 @@ function App() {
               <button
                 key={color}
                 className={i === 8 ? "festiveChoice" : undefined}
-                aria-label={i === 8 ? "Christmas red" : "Color " + (i + 1)}
+                aria-label={
+                  i === 8
+                    ? site.home.christmasRed
+                    : site.home.color + " " + (i + 1)
+                }
                 style={{ background: color }}
                 onClick={() => edit(0, i)}
               >
@@ -783,16 +806,20 @@ function App() {
               </button>
             ))}
           </div>
-          {["Expression", "Headwear"].map((label, i) => (
+          {[site.home.expression, site.home.headwear].map((label, i) => (
             <div className="row cycle" key={i}>
               <button
+                aria-label={site.home.previous + " " + label}
                 onClick={() => edit(i + 1, (look[i + 1] + 4 + i) % (5 + i))}
               >
                 <ChevronLeft />
               </button>
-              {i === 1 && look[2] === 5 ? "Santa hat" : label} {look[i + 1] + 1}
-              /{5 + i}
-              <button onClick={() => edit(i + 1, (look[i + 1] + 1) % (5 + i))}>
+              {i === 1 && look[2] === 5 ? site.home.santaHat : label}{" "}
+              {look[i + 1] + 1}/{5 + i}
+              <button
+                aria-label={site.home.next + " " + label}
+                onClick={() => edit(i + 1, (look[i + 1] + 1) % (5 + i))}
+              >
                 <ChevronRight />
               </button>
             </div>
@@ -804,7 +831,7 @@ function App() {
               M("");
             }}
           >
-            Done
+            {site.common.done}
           </button>
         </Modal>
       )}
@@ -922,7 +949,7 @@ function ChatBox({ v, slot }: { v: View; slot: HTMLSpanElement | null }) {
   const trigger = (
     <button
       className="chatFab yellow"
-      aria-label="Open chat"
+      aria-label={site.chat.open}
       aria-expanded={open}
       onClick={() => {
         cue("expand", 0.3);
@@ -951,7 +978,7 @@ function ChatBox({ v, slot }: { v: View; slot: HTMLSpanElement | null }) {
         {drawing && (
           <button
             className="hideChat"
-            aria-label="Close chat"
+            aria-label={site.chat.close}
             onClick={() => {
               cue("collapse", 0.3);
               closeChat();
@@ -960,7 +987,7 @@ function ChatBox({ v, slot }: { v: View; slot: HTMLSpanElement | null }) {
             <X />
           </button>
         )}
-        <h3>{privateMode ? "Artist chat" : "Room chat"}</h3>
+        <h3>{privateMode ? site.chat.artist : site.chat.room}</h3>
         <div className="feed" aria-live="polite" ref={ref}>
           {v.chat.map((m, i) => (
             <div
@@ -978,10 +1005,10 @@ function ChatBox({ v, slot }: { v: View; slot: HTMLSpanElement | null }) {
                 <small>
                   {" "}
                   {m.result === "correct"
-                    ? "✓ Correct"
+                    ? site.chat.right
                     : m.result === "close"
-                      ? "≈ So close!"
-                      : "✗"}
+                      ? site.chat.closeGuess
+                      : site.chat.wrong}
                 </small>
               )}
             </div>
@@ -989,8 +1016,8 @@ function ChatBox({ v, slot }: { v: View; slot: HTMLSpanElement | null }) {
         </div>
         {privateMode && (
           <small>
-            {v.me !== v.drawer ? "You guessed it! " : ""}Only the artist and
-            correct guessers can see new messages.
+            {v.me !== v.drawer ? site.chat.correct + " " : ""}
+            {site.chat.privateHint}
           </small>
         )}
         <form
@@ -1010,13 +1037,13 @@ function ChatBox({ v, slot }: { v: View; slot: HTMLSpanElement | null }) {
             disabled={!["draw", "lobby"].includes(v.phase)}
             placeholder={
               privateMode
-                ? "Private chat…"
+                ? site.chat.privatePlaceholder
                 : v.phase === "draw"
-                  ? "Type a guess…"
-                  : "Say hello…"
+                  ? site.chat.guessPlaceholder
+                  : site.chat.chatPlaceholder
             }
           />
-          <button title="Send" className="yellow">
+          <button title={site.chat.send} className="yellow">
             <Send />
           </button>
         </form>
@@ -1036,20 +1063,20 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
     });
   return (
     <section className="paper lobby">
-      <h2>Game lobby</h2>
+      <h2>{site.room.lobby}</h2>
       <button className="invite" onClick={copy}>
         <Link2 />
-        Copy invite link
+        {site.room.copyLink}
       </button>
       {(
         [
-          ["rounds", "Rounds", 1, 10],
-          ["time", "Draw time", 30, 180],
-          ["choiceTime", "Choose word", 5, 60],
-          ["wordCount", "Word choices", 2, 6],
+          ["rounds", site.room.rounds, 1, 10],
+          ["time", site.room.drawTime, 30, 180],
+          ["choiceTime", site.room.chooseTime, 5, 60],
+          ["wordCount", site.room.choices, 2, 6],
           [
             "max",
-            "Human seats",
+            site.room.seats,
             Math.max(2, v.players.length - bots.length),
             10,
           ],
@@ -1060,6 +1087,7 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
           <div className="row">
             <button
               disabled={!host || s[k] <= min}
+              aria-label={site.common.decrease + " " + label}
               onClick={() => act("decrease", k)}
             >
               −
@@ -1070,6 +1098,7 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
             </strong>
             <button
               disabled={!host || s[k] >= max}
+              aria-label={site.common.increase + " " + label}
               onClick={() => act("increase", k)}
             >
               +
@@ -1080,10 +1109,10 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
       {host && (
         <div className="roomBots">
           <div className="row option">
-            Extra bots{" "}
+            {site.room.bots}{" "}
             <div className="row">
               <button
-                aria-label="Remove last bot"
+                aria-label={site.room.removeBot}
                 disabled={!bots.length}
                 onClick={() => act("kick", bots[bots.length - 1].id)}
               >
@@ -1092,7 +1121,7 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
               <strong>{bots.length}/2</strong>
               <button
                 disabled={bots.length >= 2}
-                aria-label="Add bot"
+                aria-label={site.room.addBot}
                 onClick={() => act("addBot", 0)}
               >
                 +
@@ -1103,24 +1132,24 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
             <div className="row option" key={p.id}>
               <span>🤖 {p.name}</span>
               <Choice
-                label={p.name + " knowledge"}
-                items={["Normal", "Mid", "High"]}
+                label={p.name + " " + site.home.knowledge}
+                items={difficultyLabels}
                 index={["Normal", "Mid", "High"].indexOf(p.bot!)}
                 change={(n) => act("botLevel", [p.id, n])}
               />
               <button
-                aria-label={"Remove " + p.name}
+                aria-label={site.room.remove + " " + p.name}
                 onClick={() => act("kick", p.id)}
               >
                 −
               </button>
             </div>
           ))}
-          <small>You need two people to start. Bots use their own words.</small>
+          <small>{site.room.botNote}</small>
         </div>
       )}
       <label className="roomLock">
-        Lock once started
+        {site.room.lock}
         <input
           role="switch"
           type="checkbox"
@@ -1136,12 +1165,12 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
           }
         >
           <summary>
-            Custom words & topics ·{" "}
+            {site.room.customTopics}{" "}
             {s.only
-              ? "Custom only"
+              ? site.room.customOnly
               : s.topics.length
                 ? s.topics.length + " selected"
-                : "All words"}
+                : site.room.allWords}
           </summary>
           <div className="packs">
             {topics.map((t) => (
@@ -1162,12 +1191,9 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
               </button>
             ))}
           </div>
-          <small>
-            Pick one or more topics, or leave all off for the full word list.
-            Your own words mix in too.
-          </small>
+          <small>{site.room.topicHint}</small>
           <textarea
-            placeholder="Separate words with commas"
+            placeholder={site.room.wordPlaceholder}
             defaultValue={s.custom}
             maxLength={4000}
             onBlur={(e) => change({ custom: e.target.value })}
@@ -1178,13 +1204,16 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
               checked={s.only}
               onChange={() => change({ only: !s.only })}
             />{" "}
-            Only custom words ({s.wordCount}+)
+            {site.room.onlyCustom}
+            {s.wordCount}+)
           </label>
         </details>
       )}
       {!host && (
         <small>
-          {s.only ? "Custom words" : s.topics.join(", ") || "All words"}
+          {s.only
+            ? site.room.customWords
+            : s.topics.join(", ") || site.room.allWords}
         </small>
       )}
       {host ? (
@@ -1194,10 +1223,10 @@ function Lobby({ v, copy }: { v: View; copy: () => void }) {
           onClick={() => act("start")}
         >
           <Play />
-          {can ? "Start game" : "Waiting for a friend"}
+          {can ? site.room.start : site.room.waitingFriend}
         </button>
       ) : (
-        <p>Waiting for the host to start…</p>
+        <p>{site.room.waitingHost}</p>
       )}
     </section>
   );
@@ -1213,22 +1242,21 @@ function Trial({ v }: { v: View }) {
   }, []);
   return (
     <dialog className="trial" ref={ref} onCancel={(e) => e.preventDefault()}>
-      <h2>Remove {v.players.find((p) => p.id === t.id)?.name}?</h2>
+      <h2>
+        {site.room.remove} {v.players.find((p) => p.id === t.id)?.name}?
+      </h2>
       <strong>{Math.max(0, Math.ceil((t.end - now - offset) / 1000))}s</strong>
-      <p>
-        Game paused. One Don’t stops the kick. If time runs out, the player
-        leaves.
-      </p>
+      <p>{site.room.vetoNote}</p>
       {v.me !== t.id && (
         <div className="row">
           <button className="yellow" onClick={() => act("veto", t.id)}>
-            Don’t
+            {site.room.veto}
           </button>
           <button
             disabled={t.yes.includes(v.me)}
             onClick={() => act("confirm", t.id)}
           >
-            Kick
+            {site.room.kick}
           </button>
         </div>
       )}
@@ -1261,8 +1289,8 @@ function Character({
     return (
       <button
         className="plain kickTarget"
-        aria-label={"Hold to vote against " + player.name}
-        title="Hold right-click or touch to vote"
+        aria-label={site.room.voteAgainst + " " + player.name}
+        title={site.room.voteHint}
         onPointerDown={(e) => {
           if (
             current?.phase === "end" ||
@@ -1295,8 +1323,8 @@ function Character({
     <>
       <button
         className="plain reactButton"
-        aria-label="Choose expression"
-        title="Hold to react"
+        aria-label={site.room.chooseReaction}
+        title={site.room.reactHint}
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -1456,11 +1484,12 @@ function Game({
     <section className="paper scores">
       <h3>
         {v.phase === "lobby"
-          ? "Humans " +
+          ? site.room.humans +
+            " " +
             v.players.filter((p) => !p.bot).length +
             "/" +
             v.settings.max
-          : "Leaderboard"}
+          : site.room.leaderboard}
       </h3>
       {players.map((p, i) => (
         <div
@@ -1472,7 +1501,7 @@ function Game({
               ref={gold}
               className="gold"
               role="img"
-              aria-label="Score leader"
+              aria-label={site.room.leader}
             />
           )}
           <small>{i + 1}</small>
@@ -1485,14 +1514,19 @@ function Game({
             )}
           </span>
           <div className="info">
-            <b title={p.bot ? "Bot · " + p.bot : p.name}>
-              {p.bot && <span aria-label="Bot">🤖 </span>}
+            <b
+              title={
+                p.bot ? site.room.botTitle + " " + botLabel(p.bot) : p.name
+              }
+            >
+              {p.bot && <span aria-label={site.room.bot}>🤖 </span>}
               {p.name}
-              {p.bot && <em> · {p.bot}</em>}
+              {p.bot && <em> · {botLabel(p.bot)}</em>}
             </b>
             <small>
               {p.away
-                ? "Offline · " +
+                ? site.room.offline +
+                  " " +
                   Math.max(
                     0,
                     Math.ceil((p.away + 30000 - now - offset) / 1000),
@@ -1500,21 +1534,22 @@ function Game({
                   "s"
                 : v.phase === "lobby"
                   ? p.id === v.host
-                    ? "Host"
-                    : "Ready"
+                    ? site.room.host
+                    : site.room.ready
                   : p.score + " pts" + (p.bot ? " · Bot" : "")}
             </small>
           </div>
-          {p.id === v.creator && <Gear aria-label="Room creator" />}
+          {p.id === v.creator && <Gear aria-label={site.room.creator} />}
           {v.phase === "lobby" ? (
             p.id === v.host ? null : (
               v.me === v.host && (
                 <button
                   className="plain"
-                  title="Remove player"
+                  title={site.room.removePlayer}
                   onClick={() => {
                     cue("open", 0.3);
-                    if (confirm("Remove " + p.name + "?")) act("kick", p.id);
+                    if (confirm(site.room.remove + " " + p.name + "?"))
+                      act("kick", p.id);
                     else cue("cancel", 0.3);
                   }}
                 >
@@ -1536,8 +1571,10 @@ function Game({
   if (v.phase === "end")
     return (
       <main className="results paper">
-        <h2>{v.lastStanding ? players[0].name + " wins!" : "Game over!"}</h2>
-        {v.lastStanding && <span>Last player in the room</span>}
+        <h2>
+          {v.lastStanding ? players[0].name + " wins!" : site.room.gameOver}
+        </h2>
+        {v.lastStanding && <span>{site.room.lastStanding}</span>}
         <div className="podium">
           {players.slice(0, 3).map((p, i) => (
             <div key={p.id}>
@@ -1556,7 +1593,7 @@ function Game({
             onClick={() => highlights(gallery, players[0].name)}
           >
             <Images />
-            Save highlight sheet
+            {site.room.saveHighlights}
           </button>
         )}
         <div className="row">
@@ -1568,7 +1605,8 @@ function Game({
               }}
             >
               <Images />
-              Gallery ({gallery.length})
+              {site.room.gallery}
+              {gallery.length})
             </button>
           )}
           {v.host === v.me && (
@@ -1579,7 +1617,7 @@ function Game({
                 act("reset");
               }}
             >
-              Play again
+              {site.room.playAgain}
             </button>
           )}
         </div>
@@ -1593,12 +1631,13 @@ function Game({
           >
             <h2>{gallery[index].word}</h2>
             <p>
-              by {gallery[index].artist} · 👍 {gallery[index].up} 👎{" "}
+              {site.room.by} {gallery[index].artist} · 👍 {gallery[index].up} 👎{" "}
               {gallery[index].down}
             </p>
             <Replay ops={gallery[index].ops} name={gallery[index].word} />
             <div className="row cycle">
               <button
+                aria-label={site.room.previousDrawing}
                 disabled={!index}
                 onClick={() => {
                   cue("skip-previous", 0.33);
@@ -1609,6 +1648,7 @@ function Game({
               </button>
               {index + 1} / {gallery.length}
               <button
+                aria-label={site.room.nextDrawing}
                 disabled={index === gallery.length - 1}
                 onClick={() => {
                   cue("skip-next", 0.33);
@@ -1631,7 +1671,7 @@ function Game({
         <section className="paper stage">
           <div className="row status">
             <span>
-              Round {v.round || 1}/{v.settings.rounds}
+              {site.room.round} {v.round || 1}/{v.settings.rounds}
             </span>
             <strong>
               {v.phase === "draw" ? (artist ? v.word : v.mask) : ""}
@@ -1649,12 +1689,14 @@ function Game({
             </span>
           </div>
           {v.phase === "starting" ? (
-            <h1>{left || "Go!"}</h1>
+            <h1>{left || site.room.go}</h1>
           ) : v.phase === "pick" ? (
             <div className="center">
               {drawer && character(drawer)}
               <h2>
-                {artist ? "Choose a word" : drawer?.name + " is choosing…"}
+                {artist
+                  ? site.room.chooseWord
+                  : drawer?.name + " " + site.room.picking}
               </h2>
               <div
                 className={
@@ -1677,14 +1719,17 @@ function Game({
               <small>
                 {artist ? (
                   <>
-                    Your turn to draw
-                    <span className="keyTip"> · Hold F2 for shortcuts</span>
+                    {site.room.yourTurn}
+                    <span className="keyTip"> · {site.canvas.shortcuts}</span>
                   </>
                 ) : (
-                  (drawer?.name || "Artist") +
-                  " is drawing · " +
+                  (drawer?.name || site.room.artist) +
+                  " " +
+                  site.room.drawing +
+                  " \u00b7 " +
                   v.mask.replace(/[^_a-z]/g, "").length +
-                  " letters"
+                  " " +
+                  site.room.letters
                 )}
               </small>
               <Board
@@ -1696,12 +1741,15 @@ function Game({
             </>
           ) : (
             <div className="center">
-              <h2>It was {v.word}!</h2>
+              <h2>
+                {site.room.answer} {v.word}!
+              </h2>
               <Replay ops={ink.ops} name={v.word} />
               <div className="row votes">
                 {[1, -1].map((n) => (
                   <button
                     key={n}
+                    aria-label={n === 1 ? site.room.upvote : site.room.downvote}
                     disabled={artist}
                     className={v.vote === n ? "yellow" : ""}
                     onClick={() => act("vote", n)}
@@ -1720,9 +1768,9 @@ function Game({
   );
 }
 const root = createRoot(document.getElementById("root")!);
-if (location.pathname.replace(/\/$/, "") === "/privacy")
+if (location.pathname.replace(/\/$/, "") === site.routes.privacy)
   root.render(<Privacy />);
-else if (location.pathname.replace(/\/$/, "") === "/support") {
-  document.title = "Support Scrawl · Chirantan Mallick";
+else if (location.pathname.replace(/\/$/, "") === site.routes.support) {
+  document.title = site.support.title + " \u00b7 " + site.developer;
   import("./Support").then(({ Support }) => root.render(<Support />));
 } else root.render(<App />);

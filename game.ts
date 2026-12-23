@@ -1,3 +1,4 @@
+import {site} from "./site.ts";
 // Shared by the Worker, Node and private in-browser matches.
 function randomInt(max: number) {
   const limit = 2 ** 32 - (2 ** 32 % max);
@@ -188,7 +189,7 @@ export class Room {
     this.join(
       { emit() {}, disconnect() {} },
       "bot" + i,
-      ["Nib", "Doodle", "Smudge"][i],
+      site.home.botNames[i],
       [
         [2, 0, 1, 1],
         [3, 1, 2, 2],
