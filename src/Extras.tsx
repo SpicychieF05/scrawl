@@ -1,3 +1,4 @@
+import { christmasTheme } from "./SnowScene";
 import { site, chapters, switches } from "../site";
 import { cue, preferences } from "./audio";
 import { useState, useRef, useEffect } from "react";
@@ -118,7 +119,13 @@ export function Footer() {
 }
 export function Privacy() {
   return (
-    <div className={"app" + (localStorage.dark === "yes" ? " dark" : "")}>
+    <div
+      className={
+        "app" +
+        (christmasTheme() ? " christmas" : "") +
+        (localStorage.dark === "yes" ? " dark" : "")
+      }
+    >
       <article className="privacy paper">
         <a href={site.routes.home}>{site.privacy.back}</a>
         <h1>{site.common.privacy}</h1>

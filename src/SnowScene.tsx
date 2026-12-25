@@ -1,6 +1,12 @@
 import { site } from "../site";
 import { cue } from "./audio";
 import { useState } from "react";
+export function christmasTheme(
+  look: number[] = JSON.parse(localStorage.look || "[]"),
+) {
+  return look?.[0] === 8 && look?.[2] === 5;
+}
+
 const shades = ["#ff5462", "#ffcc42", "#82eecc", "#b295ff", "#6ddaff"];
 function Bauble({ index }: { index: number }) {
   const [place, P] = useState({

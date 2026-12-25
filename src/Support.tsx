@@ -1,3 +1,4 @@
+import { christmasTheme } from "./SnowScene";
 import { site } from "../site";
 import { cue } from "./audio";
 import { expandSupport } from "./genie";
@@ -62,6 +63,7 @@ export function Support() {
   useLayoutEffect(() => {
     if (page.current) expandSupport(page.current);
   }, []);
+  const festive = christmasTheme();
   const [dark, D] = useState(localStorage.dark === "yes");
   const [interacted, interact] = useState(false),
     [poster, showPoster] = useState(false);
@@ -160,8 +162,12 @@ export function Support() {
     await copy(url);
   }
   return (
-    <div className={"app support" + (dark ? " dark" : "")}>
-      <div className="back" />
+    <div
+      className={
+        "app support" + (festive ? " christmas" : "") + (dark ? " dark" : "")
+      }
+    >
+      {!festive && <div className="back" />}
       <header>
         <a className="backGame" href={site.routes.home}>
           <ArrowLeft size={19} />

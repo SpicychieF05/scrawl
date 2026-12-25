@@ -45,7 +45,7 @@ import "./extras.css";
 import "./season.css";
 import { Choice } from "./Choice";
 import { drawing } from "./activity";
-import { SnowScene } from "./SnowScene";
+import { christmasTheme, SnowScene } from "./SnowScene";
 import chai from "./kullad.svg";
 import { Sound, Guide, Privacy, Footer, Preferences } from "./Extras";
 import { Share } from "./Share";
@@ -195,7 +195,7 @@ function App() {
       link.classList.remove("atBottom");
     };
   }, [v, solo, join]);
-  const festive = look[0] === 8 && look[2] === 5;
+  const festive = christmasTheme(look);
   const previous = useRef({ festive, modal });
   useEffect(() => {
     if (festive && !previous.current.festive) cue("bonus");
@@ -448,11 +448,11 @@ function App() {
       className={
         "app" +
         (dark ? " dark" : "") +
+        (festive ? " christmas" : "") +
         (solo ? " studioDesk" : v ? " gameDesk" : "")
       }
     >
-      {!solo && !v && <Backdrop />}
-      {!v && !solo && look[0] === 8 && look[2] === 5 && <SnowScene />}
+      {!solo && !v && (festive ? <SnowScene /> : <Backdrop />)}
       <header>
         <div className="row">
           <button
